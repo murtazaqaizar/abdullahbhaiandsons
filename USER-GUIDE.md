@@ -1,0 +1,587 @@
+# Demo Traders — Inventory, Billing & Accounts
+## Complete User Guide
+
+This guide explains everything the system does and exactly how to use it, step by step.
+No technical knowledge needed. Keep it handy for the first few weeks.
+
+---
+
+## Table of contents
+
+1. [What this system does](#1-what-this-system-does)
+2. [Logging in](#2-logging-in)
+3. [The two logins: Owner and Staff](#3-the-two-logins-owner-and-staff)
+4. [Using it on a phone](#4-using-it-on-a-phone)
+5. [FIRST-TIME SETUP (do this once, in order)](#5-first-time-setup-do-this-once-in-order)
+6. [The Dashboard](#6-the-dashboard)
+7. [Products & Stock](#7-products--stock)
+8. [Making a bill (the daily job)](#8-making-a-bill-the-daily-job)
+9. [Printing invoices, challans & WhatsApp](#9-printing-invoices-challans--whatsapp)
+10. [Customers & Udhaar](#10-customers--udhaar)
+11. [Buying stock (Purchases)](#11-buying-stock-purchases)
+12. [Suppliers you owe (Payables)](#12-suppliers-you-owe-payables)
+13. [Cheques](#13-cheques)
+14. [Cash & Bank](#14-cash--bank)
+15. [Expenses](#15-expenses)
+16. [Reports & Profit](#16-reports--profit)
+17. [Changing passwords](#17-changing-passwords)
+18. [Daily / weekly / monthly routine](#18-daily--weekly--monthly-routine)
+19. [What the system does NOT do](#19-what-the-system-does-not-do)
+20. [Common questions & problems](#20-common-questions--problems)
+
+---
+
+## 1. What this system does
+
+It replaces your notebooks and Excel files with one system that keeps track of:
+
+- **Stock** — what you have, what's running low
+- **Bills** — professional A4 invoices with your negotiated rates
+- **Udhaar** — exactly how much every customer owes you
+- **Payables** — how much you owe your suppliers
+- **Money** — cash in hand vs bank, and every cheque
+- **Profit** — real monthly and yearly profit, and which products actually make money
+
+It works on the office computer **and** on your phone, and your data is stored safely online.
+
+---
+
+## 2. Logging in
+
+1. Open the website address in any browser (Chrome recommended).
+2. Type your **Username** and **Password**.
+3. Tap **Sign in**.
+
+> **Tip:** If you're unsure what you typed, tap **Show** next to the password box to reveal it.
+
+**Your login details are provided separately by your developer.** The very first thing you
+should do is change both passwords — see [section 17](#17-changing-passwords).
+
+To log out, tap **Sign out** at the bottom of the menu.
+
+---
+
+## 3. The two logins: Owner and Staff
+
+There are two accounts, and they see **different things**:
+
+| | Owner | Staff |
+|---|---|---|
+| Make bills | ✅ | ✅ |
+| Manage products & stock | ✅ | ✅ |
+| Import products from Excel | ✅ | ❌ |
+| Move stock between locations (transfers) | ✅ | ✅ |
+| Add / rename stock locations (Shop, Warehouse…) | ✅ | ❌ |
+| Customers & udhaar, take payments | ✅ | ✅ |
+| **Purchase prices & product cost** | ✅ | ❌ hidden |
+| **Profit & income statement** | ✅ | ❌ hidden |
+| Suppliers, cheques, cash & bank, expenses | ✅ | ❌ hidden |
+| Change passwords | ✅ | ❌ |
+
+This means your staff can run the counter all day without ever seeing what you paid for
+goods or how much profit you make. The menu simply shows fewer items when staff log in.
+
+---
+
+## 4. Using it on a phone
+
+The system fits phone screens automatically.
+
+- Tap **Menu** at the top to open the navigation, tap a page to go there.
+- Lists (products, customers, bills) appear as **cards**, one per row, with labels — no
+  need to scroll sideways.
+- Everything you can do on the computer, you can do on the phone.
+
+---
+
+## 5. FIRST-TIME SETUP (do this once, in order)
+
+Do these steps **in this order** — later steps depend on earlier ones.
+
+### Step 1 — Change both passwords
+Go to **Users** → set a new password for Owner and for Staff. (See [section 17](#17-changing-passwords).)
+
+### Step 2 — Check your units (and stock locations)
+Go to **Categories** → **Units**. Make sure every unit you sell in is there — Piece, Meter,
+Feet, Kilogram, Dozen… Tick **Allow decimals** for units you sell in parts (2.5 m).
+
+**Stock in more than one place?** Under **Categories → Stock locations**, add each place you keep
+stock (e.g. *Warehouse*). **Shop** is already there.
+
+Units and locations are the two things an Excel import can't create for you, so set them up first.
+
+### Step 3 — Enter your products
+With many products, **import them from Excel** — see [Importing products from Excel](#importing-products-from-excel).
+It is much faster than typing them one by one, and every row is checked before anything is saved.
+
+To add a single product instead, go to **Products / Stock** → **+ New product** and fill in:
+
+- **Product (category)** — what the product is, e.g. `Angle Grinder`. The category also decides
+  the unit it is counted in. Add new categories under **Categories**.
+- **Brand** — pick from your brand list, or leave **No brand**. Add brands under **Categories**.
+- **Model** — e.g. `GWS 600`
+- **Colors** — tick every color it comes in. Stock is then kept separately for each color.
+- **Size** — e.g. `4 inch` · **Variant** — e.g. `1.0mm`
+- **Specification** — e.g. `670W, 11000 rpm`. Shown on the products list and searchable; not
+  printed on bills, to keep bill lines short.
+- **Low-stock alert level** — when stock falls to this number, the system warns you
+- **Opening stock** — how many you have **right now** (per color, if it has colors). With more
+  than one stock location there's a box for each place — e.g. **Shop 50**, **Warehouse 500**.
+- **Cost (Rs)** — what one unit costs you *(Owner only; you can leave it 0 and it will be set
+  automatically the first time you record a purchase)*
+
+*(Brand, model, size and variant tell products apart: a Bosch GWS 600 grinder and a Makita
+9553NB grinder are two separate products. The same category + brand + model + size + variant
+twice is refused as a duplicate.)*
+
+Tap **Save product**. A unique code (PRD-0001, PRD-0002…) is created automatically.
+
+### Step 4 — Enter your customers and what they already owe
+Go to **Customers (Udhaar)** → fill the **Add customer** form:
+
+- **Name**, **Phone**
+- **Opening udhaar (Rs)** — how much this customer owes you **today**
+
+Tap **Add customer**. This makes the system match reality from day one.
+
+### Step 5 — Enter your suppliers
+Go to **Suppliers (Payables)** → add each local supplier you buy from on credit.
+
+### Step 6 — Enter your opening cash and bank balance
+Go to **Cash & Bank** → use the **Opening / adjust** box:
+- Choose **Cash in Hand**, enter the cash amount you have, note "Opening cash", tap **Apply**.
+- Choose **Bank**, enter your bank balance, tap **Apply**.
+
+**Setup is now complete.** You can start billing.
+
+---
+
+## 6. The Dashboard
+
+The first screen after login shows:
+
+- **Active products** — how many products you have
+- **Customers** — how many customers
+- **Low-stock items** — how many products need reordering
+- **Low-stock alerts** — the actual list of products running low, with how many pieces are left
+
+Check this every morning.
+
+---
+
+## 7. Products & Stock
+
+Go to **Products / Stock**. You'll see every product with its code, brand and model, size and
+variant, specification, current stock in its unit (per color, for products with colors), and
+(Owner only) its latest cost.
+
+A red **Low** tag appears when stock has fallen to or below the alert level you set.
+
+**Finding products:** search by name, code, brand, model, size, specification or color, or tap
+the **Product**, **Color** and **Brand** chips to filter. Filters combine — e.g. Angle Grinder + Bosch.
+
+**With more than one stock location**, each product shows where its stock is under the total —
+*Shop 40 pcs · Warehouse 260 pcs*. Tap a **Location** chip to see just that place: the column
+shows what's in it ("In Warehouse"), with the total underneath. The **Low** tag always looks
+at the total across all locations.
+
+### Adding a product
+Tap **+ New product** — see [Step 3 above](#step-3--enter-your-products).
+
+### Importing products from Excel
+*(Owner only.)* Tap **Import from Excel** on the Products page.
+
+1. Tap **Download template**. The Excel file has three sheets:
+   - **Products** — fill this one. One row per product; a product that comes in several colors
+     gets **one row per color**, each with that color's opening stock.
+   - **How to fill** — instructions and example rows.
+   - **Your lists** — the units, categories, brands, colors and locations you already have, so
+     you spell them the same way.
+2. Fill the **Products** sheet. Only **category** is required. **unit** is only needed for a
+   category you don't have yet. Opening stock goes in a **column per location** — *Shop stock*,
+   *Warehouse stock* … — on the same row: e.g. 50 under *Shop stock* and 500 under *Warehouse
+   stock*. Leave a column blank if there's none there. A column for a location that doesn't
+   exist (or a typo like *Warehous stock*) stops the upload — add the location under Categories
+   first, or fix the column name. *(Older files with one `location` column and an
+   `opening_stock` column, one row per place, still work.)*
+3. Tap **Upload .xlsx or .csv** and choose your file. **Nothing is saved yet.** Every row is
+   checked and shown as:
+   - **New** — will be added
+   - **Skip** — that product already exists; it is left exactly as it is
+   - **Problem** — something must be fixed; the note says what, and which Excel row
+4. Check the line **"This import will also add…"** — it names every new category, brand and
+   color. A typo here (`Bosh` instead of `Bosch`) would become a new brand, so fix it in Excel.
+5. If there are problems, fix them in Excel (or tap **Download problem & skipped rows**, which
+   gives you just those rows with the reason next to each) and upload again. **Import** stays
+   greyed out until there are no problems.
+6. Tap **Import**. Everything is saved together — if anything goes wrong, nothing is saved,
+   so you never end up with half a list.
+
+> **Sizes like 7/29 or 4/1:** Excel quietly turns these into dates. Format the size column as
+> **Text** before typing them. If it happens, the preview tells you which row.
+
+> **Old .xls files** can't be read — open them in Excel and **Save As → Excel Workbook (.xlsx)**.
+
+#### Uploaded the wrong file? Undo it
+Right after an import, the screen shows **Undo this import**. Later, use **Recent imports** at
+the bottom of the Import page — it lists your last 10 imports, each with its own **Undo**.
+
+- Undo removes **exactly what that import added**: its products with their opening stock, and
+  any categories, brands and colors it created (unless something else uses them now). Nothing
+  else in your shop is touched.
+- Tap **Undo this import** → it tells you how many products will be removed → **Yes, undo**.
+- **Undo is refused if any of those products have been used since** — put on a bill,
+  quotation, purchase or return, or had their stock changed. They are part of your records
+  then; the message lists which products, so you can correct or hide them instead.
+- So **check right after importing** — the sooner you undo, the simpler it is.
+
+### Changing stock by hand
+Each product row has a small control with a dropdown and a quantity box:
+
+| Choose | Use it when | Effect on stock |
+|---|---|---|
+| **Return in** | A customer brings goods back | Adds pieces back |
+| **Sample out** | You give a free sample/bonus outside a bill | Removes pieces (cost still recorded) |
+| **Adjust ±** | Correcting a counting mistake | Adds or removes (type `-5` to remove 5) |
+
+Type the quantity **in the product's unit** (pieces, meters, feet…), pick the color if the
+product has colors, then tap **Apply**. With more than one location, also pick **where** — it
+starts on the Location chip you're viewing, so a stock count in the Warehouse view adjusts the
+Warehouse.
+
+### Stock in more than one place (Shop, Warehouse…)
+Every piece of stock is in a location. Everything from before locations existed is in **Shop**.
+Once you add a second location (Categories → Stock locations), these choices appear:
+
+| Where | Choice | Default |
+|---|---|---|
+| **Bills** | **Sell from** — stock comes out of this location | Shop |
+| **Purchases** | **Receive into** — where the goods arrive | Shop |
+| **Returns** | **Goods go back into** | Shop |
+| **Changing stock by hand** | which location the change is in | the Location chip you're viewing |
+| **New product** | an opening-stock box per location (per color, if it has colors) | — |
+| **Excel import** | a stock column per location (*Shop stock*, *Warehouse stock*) | — |
+
+**Moving stock — Transfers.** Go to **Transfers** → **+ New transfer**, pick **Move from** and
+**To**, and add the products. The stock shown is what's in the "from" place — you can't move
+more than is there. Saving gives a numbered **transfer slip** to print and send with the goods
+(with *Sent by* / *Received by* lines). A transfer never changes your total stock — only where it is.
+
+**On a bill**, if the chosen location is short, the warning says where else it is:
+*"only 5 pcs in Shop — Warehouse has 200 pcs: transfer it first, or sell from there."*
+
+A location can be renamed any time. It can only be deleted if nothing was ever stocked there;
+Shop can never be deleted.
+
+---
+
+## 8. Making a bill (the daily job)
+
+Go to **Billing** → **+ New bill**.
+
+### a) Choose the customer
+- Pick the customer's name from the dropdown, **or**
+- Leave it as **Cash Sale (walk-in)** for a customer you don't track.
+
+With more than one stock location, a **Sell from** box appears next to the customer (Shop by
+default). The stock shown on each line is what's in that location.
+
+### b) Choose how it's being paid
+| Method | Meaning |
+|---|---|
+| **Cash** | Money received now → goes into Cash in Hand |
+| **Online transfer** | Money received now → goes into Bank |
+| **Cheque** | You'll be asked for cheque number, bank and date; it goes to the cheque register as *pending* |
+| **Udhaar (pay later)** | Nothing received now → added to the customer's balance |
+
+### c) Add the items
+For each line:
+1. **Select product** from the dropdown.
+2. **Unit** — Piece, Box or Carton.
+3. **Qty** — how many of that unit (e.g. `2` boxes).
+4. **Rate Rs** — the price you agreed, **per unit chosen**. You can type any rate — prices
+   are negotiable.
+
+Tap **+ Add line** for more products. Tap **✕** to remove a line.
+
+**Helpful things the system does automatically:**
+
+- **Last price reminder** — if you've sold this product to this customer before, it shows
+  *"Last: Rs 130.00 / box"* under the line and fills that rate in. This stops you
+  accidentally undercharging a repeat customer.
+- **Below-cost warning** — if a rate is below what the goods cost you, a yellow warning
+  appears listing the products before saving. You can tap **Save anyway** if the deal is
+  intentional, or **Go back** to fix the price.
+  *(Staff see the warning but never see the actual cost figure.)*
+
+### d) Free samples / bonus items
+Tick **Free sample / bonus** on a line (e.g. "buy 10 get 1 free"). The rate becomes blank,
+the customer is charged nothing, stock still reduces, and the cost is still recorded so your
+profit stays honest.
+
+### e) Save
+Check the **Bill total** at the bottom, then tap **Save & print**. The invoice opens ready
+to print.
+
+---
+
+## 9. Printing invoices, challans & WhatsApp
+
+After saving (or from **Billing** → the list of bills):
+
+### Print the invoice
+On the invoice screen tap **Print / Save as PDF**. It's formatted for a normal **A4** printer.
+In the print window you can also choose "Save as PDF" to make a PDF file.
+
+### Print a delivery challan (gate pass)
+From the **Billing** list, tap **Challan** on that bill. This is a separate document for goods
+leaving your premises — it lists quantities and pieces but **no prices**, with signature lines.
+
+### Send on WhatsApp
+Tap the green **Share on WhatsApp** button. WhatsApp opens with a message to that customer
+already written (invoice number and total). If you want to send the PDF itself, first use
+**Print → Save as PDF**, then attach that file in the chat. You tap send — nothing is ever
+sent automatically.
+
+---
+
+## 10. Customers & Udhaar
+
+Go to **Customers (Udhaar)**. Every customer shows one running balance — exactly what they
+owe you right now.
+
+- **Amber amount** = they owe you that much
+- **Settled** = nothing owing
+- **Credit** = you owe them (they've overpaid)
+
+### Recording a payment
+When a customer pays, find their row, type the **amount** in the small box, choose
+**Cash / Online / Cheque**, and tap **Pay**. Their balance drops immediately, and cash or
+bank goes up.
+
+> Payments are recorded as a **lump sum against the balance** — you don't have to match the
+> money to particular bills. This is how you asked for it to work.
+
+### Customer statement
+Tap **View** on a customer to open their statement. It shows the opening balance, every
+udhaar bill and every payment in order, and the closing balance.
+
+- Use **From** / **To** dates and tap **Filter** to show a specific period (e.g. last month).
+- Tap **Print / PDF** to print or save it.
+- Tap **Share on WhatsApp** to send them the summary.
+
+---
+
+## 11. Buying stock (Purchases)
+
+*Owner only.* Go to **Purchases** → **+ New purchase**.
+
+1. **Supplier** — pick the supplier, or leave as "none / cash purchase".
+2. Tick **On credit (payable)** if you haven't paid yet — this adds it to what you owe them.
+3. Tick **Import (landed cost)** if the goods came from abroad. Extra boxes appear:
+   - **Freight**, **Customs duty**, **Clearing**, **Local transport**
+4. Add a line per product: **product**, **pieces received**, **cost per piece (Rs)**.
+5. With more than one stock location, pick **Receive into** — where the goods arrive (Shop by default).
+6. Tap **Save purchase**.
+
+**What happens automatically:**
+- Stock goes **up** by the pieces received.
+- For imports, the extra costs are **spread fairly across the items by value**, giving each
+  product its true **landed cost** per piece — not just the supplier's price.
+- Each product's **latest cost** updates, which is what profit is calculated from.
+- If it was on credit, the supplier's payable goes up.
+
+> **Example:** you import 10 pcs at Rs 100 and 10 pcs at Rs 50, with Rs 150 total extras.
+> The system charges Rs 100 of the extras to the first product (Rs 110/pc landed) and
+> Rs 50 to the second (Rs 55/pc landed) — in proportion to their value.
+
+---
+
+## 12. Suppliers you owe (Payables)
+
+*Owner only.* Go to **Suppliers (Payables)**.
+
+- Add a supplier with the **Add supplier** form.
+- Each supplier shows the **payable** — what you currently owe them.
+- To record a payment, type the amount in their row and tap **Pay**. The payable drops and
+  your cash reduces.
+- The bottom row shows your **total payable** across all suppliers.
+
+---
+
+## 13. Cheques
+
+*Owner only.* Go to **Cheques**. This tracks every cheque until it actually clears.
+
+### Recording a cheque
+Fill the **Record cheque** form:
+- **Type** — *Received* (from a customer) or *Issued* (you wrote it)
+- **Cheque #**, **Bank**, **Amount (Rs)**, **Date**, and optionally the party name
+
+Cheques you take on a bill (payment method = Cheque) are added here automatically.
+
+### Following it up
+Every cheque starts as **PENDING**. When you hear from the bank, tap:
+- **Cleared** — the money moves in or out of your **Bank** balance
+- **Bounced** — no money moves; the cheque is marked bounced
+
+This is how you always know which cheques are still outstanding.
+
+---
+
+## 14. Cash & Bank
+
+*Owner only.* Go to **Cash & Bank**. Two cards at the top show your **Cash in Hand** and
+**Bank** balances separately.
+
+Three boxes below:
+
+| Box | Use |
+|---|---|
+| **Owner withdrawal (drawing)** | Money you take out for personal use. Choose account, amount, tap **Record drawing**. |
+| **Transfer** | Moving money between cash and bank. |
+| **Opening / adjust** | Setting your starting balance, or correcting a mistake. Use a minus sign to reduce. |
+
+> **Important:** owner withdrawals are **not** business expenses. They reduce your cash but
+> do **not** reduce your profit — this keeps the profit figure honest.
+
+Below, **Recent money movements** lists the last 25 movements — sales received, customer
+payments, supplier payments, expenses, drawings, cheques cleared and transfers.
+
+---
+
+## 15. Expenses
+
+*Owner only.* Go to **Expenses** to record what it costs to run the business.
+
+Fill in **Category** (Electricity, Water, Storage/Rent, Labour, Transport, Salaries, Other),
+**Amount**, **Date**, and an optional note, then tap **Add expense**.
+
+Each expense reduces your cash and is subtracted in the income statement.
+
+---
+
+## 16. Reports & Profit
+
+*Owner only.* Go to **Reports**.
+
+### Choosing the period
+- Pick a **Month** and tap **View month**, or
+- Type a **Year** and tap **View year**.
+
+### Income statement
+```
+Sales                        (everything you billed)
+ − Cost of goods sold        (what those goods cost you)
+= Gross profit
+ − Operating expenses        (electricity, salaries, transport …)
+ − Free samples (marketing)  (cost of giveaways)
+= Net profit                 ← the real number
+```
+Owner drawings are **excluded** — taking money out is not a business loss.
+
+### Profit per product
+A table showing, for every product sold in that period: pieces sold, revenue, cost, and
+**profit** (green = making money, red = losing money). Sorted best-first, so you can see at a
+glance which products to push and which to rethink.
+
+### Stock summary
+How many active products you have, how many are low, and the list of low-stock items. With more
+than one stock location, a small table shows the stock and its value **in each location**; the
+Excel stock export also gets a quantity column per location.
+
+> **One thing to know about profit:** the system values sales at the **most recent cost** you
+> paid. While you still have older, cheaper stock on the shelf, profit may read slightly high
+> for a short period. This is normal and fine for internal tracking.
+
+---
+
+## 17. Changing passwords
+
+*Owner only.* Go to **Users**. You'll see both accounts (Owner and Staff).
+
+For the account you want to change:
+1. Type the **New password** (at least 6 characters).
+2. Type it again in **Confirm**.
+3. Tap **Update owner** / **Update staff**.
+
+A green confirmation appears. Tap **Show** if you want to check what you typed.
+
+Passwords are stored scrambled (hashed) — nobody, including your developer, can read them.
+If a password is forgotten, the Owner can simply set a new one here.
+
+---
+
+## 18. Daily / weekly / monthly routine
+
+**Every day**
+- Check the **Dashboard** for low-stock alerts.
+- Make bills as sales happen (**Billing → + New bill**).
+- Record customer payments as money comes in (**Customers**).
+- Record expenses as they're paid (**Expenses**).
+
+**Every week**
+- Check **Cheques** for anything still pending.
+- Check **Suppliers** for what you owe.
+- Reorder anything on the low-stock list.
+
+**Every month**
+- Record any remaining expenses for the month.
+- Open **Reports**, pick the month, and read the **income statement**.
+- Look at **profit per product** — push the winners.
+- Send statements to customers with large balances (**Customers → View → Share on WhatsApp**).
+
+---
+
+## 19. What the system does NOT do
+
+These were agreed as out of scope, so there are no surprises:
+
+- **No tax / FBR / NTN invoicing** — this is for your own internal tracking.
+- **No bill-by-bill udhaar matching** — payments are lump sums against the balance.
+- **No aging reports or credit limits** — no "how old is this debt" breakdown, no automatic blocking.
+- **No barcode scanning** — product codes are generated and picked on screen.
+- **No advance orders or quotations** — billing and delivery happen together.
+- **English interface and A4 printing only** — no Urdu interface, no thermal receipts.
+- **WhatsApp sending is not automatic** — the chat opens ready, you tap send.
+
+Any of these can be added later as a separate piece of work.
+
+---
+
+## 20. Common questions & problems
+
+**I typed the password but it says incorrect.**
+Check for capital letters and extra spaces, and tap **Show** to see what you typed. If still
+stuck, the Owner can reset it in **Users**. If the Owner password is lost, contact your developer.
+
+**I can't see Purchases / Reports / Cash & Bank in the menu.**
+You're logged in as **Staff**. Those are Owner-only. Sign out and sign in as Owner.
+
+**I billed the wrong quantity / wrong customer.**
+Bills can't be edited once saved (this keeps the records honest). Record a **Return in** on
+the product to put the stock back, and make a fresh correct bill. For an udhaar bill, record
+a payment or adjustment against the customer to correct the balance.
+
+**Stock number looks wrong.**
+Use **Adjust ±** on the product to correct it — enter the difference (e.g. `-3`), and it's
+recorded as an adjustment so the history stays traceable.
+
+**A customer returned goods.**
+Use **Return in** on that product for the number of pieces. If they should also get money or
+credit back, record it on their account.
+
+**The profit looks too high.**
+See the note in [section 16](#16-reports--profit) — the latest-cost method can read slightly
+high while cheaper old stock remains. It evens out.
+
+**Do I need to save or back up?**
+No. Everything saves the moment you tap the button, and the data lives online with automatic
+backups. If your phone or computer breaks, your records are safe — just log in from another device.
+
+**Can two people use it at once?**
+Yes. The Owner and Staff can both be logged in on different devices at the same time.
+
+---
+
+*Demo Traders — Inventory, Billing & Accounts. For support, contact your developer.*

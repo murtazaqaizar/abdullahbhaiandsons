@@ -1,0 +1,733 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { createInvoice, editInvoice, getLastPrice, type ShortStock } from "../actions";
+import { saveQuotation } from "../../quotations/actions";
+import {
+  Button,
+  Input,
+  Label,
+  Panel,
+  Select,
+  StickyActionBar,
+  TotalReadout,
+} from "@/components/ui";
+import { ProductPicker, type PickerProduct } from "@/components/product-picker";
+import { LineColorSelect } from "@/components/line-color";
+import { formatPKR } from "@/lib/money";
+import { productLabel } from "@/lib/product-label";
+import { SHOP_LOCATION_ID, locStockKey, type LocationRef } from "@/lib/locations";
+import { PIECE, PIECE_UNIT_ID, formatQtyUnit, fromMilli, lineAmount, qtyStep, toMilli, type Unit, type UnitOption } from "@/lib/qty";
+
+type CustomerOpt = { id: string; name: string; isCash: boolean };
+// A "stock" line sells a product, in that product's unit. A "custom" line is free
+// text for goods bought from outside for this customer: it has its own unit and an
+// optional cost, and never touches stock.
+type Line = {
+  kind: "stock" | "custom";
+  productId: string;
+  colorId: string; // stock lines of products with colors; "" otherwise
+  description: string;
+  unitId: string; // custom lines only — a stock line uses its product's unit
+  qty: string;
+  rateRs: string;
+  costRs: string; // custom lines only
+  isSample: boolean;
+  lastHint?: string | null;
+};
+type Pay = { method: "CASH" | "CHEQUE" | "ONLINE"; amountRs: string; chequeNumber: string; chequeBank: string; chequeDate: string };
+
+const emptyLine: Line = { kind: "stock", productId: "", colorId: "", description: "", unitId: PIECE_UNIT_ID, qty: "", rateRs: "", costRs: "", isSample: false };
+const emptyCustom: Line = { ...emptyLine, kind: "custom" };
+const emptyPay: Pay = { method: "CASH", amountRs: "", chequeNumber: "", chequeBank: "", chequeDate: "" };
+
+// What the form starts from: a saved bill or quotation being edited, or a
+// quotation being turned into a bill.
+export type BillSeed = {
+  customerId: string;
+  date: string; // YYYY-MM-DD
+  locationId?: string; // where an edited bill sold from (client C); blank = Shop
+  lines: {
+    productId: string | null;
+    colorId: string | null;
+    description: string | null;
+    unit: string; // short label snapshot from the saved line
+    qty: number; // in the unit (not thousandths)
+    rateRs: number;
+    costRs: number;
+    isSample: boolean;
+  }[];
+  payments: {
+    method: "CASH" | "CHEQUE" | "ONLINE";
+    amountRs: number;
+    chequeNumber?: string;
+    chequeBank?: string;
+    chequeDate?: string;
+  }[];
+};
+
+export type BillEdit = BillSeed & { invoiceId: string; number: number };
+
+export function BillingBuilder({
+  products,
+  customers,
+  units,
+  today,
+  edit,
+  mode = "bill",
+  seed,
+  quote,
+  fromQuote,
+  locations = [],
+  locStock = {},
+}: {
+  products: PickerProduct[];
+  /** Stock locations (client C). With fewer than two, no "Sell from" choice is shown. */
+  locations?: LocationRef[];
+  /** locStockKey(product, color, location) → thousandths, so stock shown follows "Sell from". */
+  locStock?: Record<string, number>;
+  customers: CustomerOpt[];
+  units: UnitOption[]; // for custom lines
+  // Today comes from the server rather than the browser: it is the server's
+  // clock that decides whether a saved date counts as "today", and reading the
+  // browser's during render would differ from the server-rendered HTML.
+  today: string;
+  edit?: BillEdit;
+  // "quote" saves a quotation: no payment, no stock or credit checks.
+  mode?: "bill" | "quote";
+  seed?: BillSeed;
+  quote?: { quotationId: string; number: number }; // editing this quotation
+  fromQuote?: { quotationId: string; number: number }; // this bill accepts it
+}) {
+  const isQuote = mode === "quote";
+  const init = edit ?? seed;
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [belowCost, setBelowCost] = useState<string[] | null>(null);
+  const [shortStock, setShortStock] = useState<ShortStock[] | null>(null);
+  const [creditWarning, setCreditWarning] = useState<string | null>(null);
+
+  const [customerId, setCustomerId] = useState(
+    init?.customerId ?? customers.find((c) => c.isCash)?.id ?? ""
+  );
+  // Goods often go out before the bill is written up, so the date is editable
+  // rather than fixed to the moment you press save.
+  const [date, setDate] = useState(init?.date ?? today);
+  // Where the stock comes out of. Quotations move no stock, so they don't choose.
+  const [locationId, setLocationId] = useState(init?.locationId ?? SHOP_LOCATION_ID);
+  const chooseLocation = !isQuote && locations.length > 1;
+  const locationName = locations.find((l) => l.id === locationId)?.name ?? "Shop";
+  // The products, with stock figures for the chosen location (totals when there's
+  // only one location — the same numbers, as all stock is there).
+  const productsAt: PickerProduct[] = useMemo(
+    () =>
+      !chooseLocation
+        ? products
+        : products.map((p) => {
+            const colors = p.colors ?? [];
+            const colorStock = Object.fromEntries(colors.map((c) => [c.id, locStock[locStockKey(p.id, c.id, locationId)] ?? 0]));
+            const stock = colors.length
+              ? Object.values(colorStock).reduce((s, q) => s + q, 0)
+              : (locStock[locStockKey(p.id, null, locationId)] ?? 0);
+            return { ...p, stock, colorStock };
+          }),
+    [products, locStock, locationId, chooseLocation]
+  );
+  const [lines, setLines] = useState<Line[]>(
+    init
+      ? init.lines.map((l) => ({
+          kind: l.productId ? ("stock" as const) : ("custom" as const),
+          productId: l.productId ?? "",
+          colorId: l.colorId ?? "",
+          description: l.description ?? "",
+          unitId: units.find((u) => u.short === l.unit)?.id ?? PIECE_UNIT_ID,
+          qty: String(l.qty),
+          rateRs: l.isSample ? "" : String(l.rateRs),
+          costRs: !l.productId && l.costRs ? String(l.costRs) : "",
+          isSample: l.isSample,
+        }))
+      : [{ ...emptyLine }]
+  );
+  const [payments, setPayments] = useState<Pay[]>(
+    init && init.payments.length > 0
+      ? init.payments.map((p) => ({
+          ...emptyPay,
+          method: p.method,
+          amountRs: String(p.amountRs),
+          chequeNumber: p.chequeNumber ?? "",
+          chequeBank: p.chequeBank ?? "",
+          chequeDate: p.chequeDate ?? "",
+        }))
+      : [{ ...emptyPay }]
+  );
+
+  const selectedCustomer = customers.find((c) => c.id === customerId);
+
+  const totalPaisa = useMemo(
+    () =>
+      lines.reduce((s, l) => {
+        if (l.isSample) return s;
+        return s + lineAmount(toMilli(l.qty || 0) || 0, Math.round((Number(l.rateRs) || 0) * 100));
+      }, 0),
+    [lines]
+  );
+  const paidPaisa = useMemo(
+    () => payments.reduce((s, p) => s + Math.round((Number(p.amountRs) || 0) * 100), 0),
+    [payments]
+  );
+  const udhaarPaisa = Math.max(0, totalPaisa - paidPaisa);
+
+  function updateLine(i: number, patch: Partial<Line>) {
+    setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+  }
+  function updatePay(i: number, patch: Partial<Pay>) {
+    setPayments((prev) => prev.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
+  }
+
+  async function onProductChange(i: number, productId: string) {
+    // A one-color product needs no choice; otherwise the counter picks.
+    const colors = products.find((p) => p.id === productId)?.colors ?? [];
+    updateLine(i, { productId, colorId: colors.length === 1 ? colors[0].id : "", lastHint: null });
+    if (!productId || !customerId || selectedCustomer?.isCash) return;
+    const last = await getLastPrice(customerId, productId);
+    if (last) {
+      const unit = products.find((p) => p.id === productId)?.unit ?? PIECE;
+      updateLine(i, {
+        lastHint: `Last: Rs ${last.rateRs.toFixed(2)} / ${unit.short}`,
+        rateRs: lines[i].rateRs || String(last.rateRs),
+      });
+    }
+  }
+
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Client B: "I have 45, the order is 100 — let me add the other 55 from outside."
+  // Each short line keeps what's on the shelf; the rest becomes a custom line
+  // (bought from outside) at the same rate, so stock never goes negative.
+  function splitFromOutside(short: ShortStock[]) {
+    setLines((prev) => {
+      let next = [...prev];
+      const added: Line[] = [];
+      for (const s of short) {
+        let need = s.requested - Math.max(0, s.available); // thousandths still missing
+        const outside = need;
+        const matches = next
+          .map((l, idx) => ({ l, idx }))
+          .filter(({ l }) => l.kind === "stock" && l.productId === s.productId && (l.colorId || null) === s.colorId);
+        const rate = matches[0]?.l.rateRs ?? "";
+        for (const { l, idx } of [...matches].reverse()) {
+          if (need <= 0) break;
+          const have = toMilli(l.qty || 0) || 0;
+          const take = Math.min(have, need);
+          need -= take;
+          next[idx] = { ...l, qty: String(fromMilli(have - take)) };
+        }
+        const product = products.find((p) => p.id === s.productId);
+        const colorName = product?.colors?.find((c) => c.id === s.colorId)?.name;
+        added.push({
+          ...emptyCustom,
+          description: (product ? productLabel(product, colorName) : "") + " (from outside)",
+          unitId: units.find((u) => u.short === product?.unit?.short)?.id ?? PIECE_UNIT_ID,
+          qty: String(fromMilli(outside)),
+          rateRs: rate,
+        });
+      }
+      // Drop stock lines emptied by the split (keep at least one line on the bill).
+      next = next.filter((l) => !(l.kind === "stock" && l.productId && (toMilli(l.qty || 0) || 0) === 0));
+      return [...next, ...added];
+    });
+    clearWarnings();
+    setNotice("Split done: what's in stock stays on the bill, the rest was added as \"from outside\" lines at the same rate. Add their cost if you know it, then save.");
+  }
+
+  function clearWarnings() {
+    setError(null);
+    setNotice(null);
+    setBelowCost(null);
+    setShortStock(null);
+    setCreditWarning(null);
+  }
+
+  function submit(ack: { belowCost?: boolean; shortStock?: boolean; overLimit?: boolean } = {}) {
+    clearWarnings();
+    const items = lines
+      .filter((l) => (l.kind === "stock" ? l.productId : l.description.trim()) && Number(l.qty) > 0)
+      .map((l) =>
+        l.kind === "stock"
+          ? {
+              productId: l.productId,
+              colorId: l.colorId || undefined,
+              qty: Number(l.qty),
+              rateRs: l.isSample ? 0 : Number(l.rateRs) || 0,
+              isSample: l.isSample,
+            }
+          : {
+              description: l.description.trim(),
+              unitId: l.unitId,
+              qty: Number(l.qty),
+              rateRs: Number(l.rateRs) || 0,
+              costRs: Number(l.costRs) || undefined,
+              isSample: false,
+            }
+      );
+    if (items.length === 0) {
+      setError("Add at least one line with a product (or custom item name) and quantity.");
+      return;
+    }
+    const noColor = lines.find(
+      (l) => l.kind === "stock" && l.productId && !l.colorId && (products.find((p) => p.id === l.productId)?.colors?.length ?? 0) > 0
+    );
+    if (noColor) {
+      setError(`Pick a color for ${products.find((p) => p.id === noColor.productId)?.name}.`);
+      return;
+    }
+    if (!customerId) {
+      setError("Select a customer (or Cash Sale).");
+      return;
+    }
+    const pays = payments
+      .filter((p) => Number(p.amountRs) > 0)
+      .map((p) => ({
+        method: p.method,
+        amountRs: Number(p.amountRs),
+        chequeNumber: p.chequeNumber || undefined,
+        chequeBank: p.chequeBank || undefined,
+        chequeDate: p.chequeDate || undefined,
+      }));
+
+    if (isQuote) {
+      startTransition(async () => {
+        const payload = { customerId, date, items, payments: pays, confirmBelowCost: !!ack.belowCost };
+        const res = await saveQuotation(quote ? { ...payload, quotationId: quote.quotationId } : payload);
+        if (res.ok) router.push(`/quotations/${res.quotationId}/print`);
+        else if (res.belowCost) setBelowCost(res.belowCost);
+        else setError(res.error ?? "Could not save the quotation.");
+      });
+      return;
+    }
+
+    startTransition(async () => {
+      const payload = {
+        customerId,
+        date,
+        locationId,
+        payments: pays,
+        items,
+        confirmBelowCost: !!ack.belowCost,
+        confirmShortStock: !!ack.shortStock,
+        confirmOverLimit: !!ack.overLimit,
+      };
+      const res = edit
+        ? await editInvoice({ ...payload, invoiceId: edit.invoiceId })
+        : await createInvoice(fromQuote ? { ...payload, quotationId: fromQuote.quotationId } : payload);
+      if (res.ok) {
+        router.push(`/billing/${res.invoiceId}/print`);
+      } else if (res.shortStock) {
+        setShortStock(res.shortStock);
+      } else if (res.belowCost) {
+        setBelowCost(res.belowCost);
+      } else if (res.creditWarning) {
+        setCreditWarning(res.creditWarning);
+      } else {
+        setError(res.error ?? "Could not save the bill.");
+      }
+    });
+  }
+
+  // Once a warning is acknowledged we keep acknowledging it on the retry.
+  const [acked, setAcked] = useState<{ belowCost?: boolean; shortStock?: boolean; overLimit?: boolean }>({});
+  function proceed(kind: "belowCost" | "shortStock" | "overLimit") {
+    const next = { ...acked, [kind]: true };
+    setAcked(next);
+    submit(next);
+  }
+
+  return (
+    <div className="space-y-6">
+      <Panel pad>
+        <div className={`grid grid-cols-1 gap-5 ${chooseLocation ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          <div>
+            <Label htmlFor="customer">Customer</Label>
+            <Select id="customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.isCash ? "Cash Sale (walk-in)" : c.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="bill-date">{isQuote ? "Quotation date" : "Bill date"}</Label>
+            <Input
+              id="bill-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="font-mono"
+            />
+            <p className="mt-1.5 text-[13px] text-ink-muted">
+              {isQuote
+                ? "A quotation moves no stock and adds nothing to the customer's balance."
+                : date === today
+                  ? "Today. Change it to bill for a day the goods actually went out."
+                  : "This bill, and the cash taken on it, will be recorded on this date."}
+            </p>
+          </div>
+          {chooseLocation && (
+            <div>
+              <Label htmlFor="sell-from">Sell from</Label>
+              <Select id="sell-from" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </Select>
+              <p className="mt-1.5 text-[13px] text-ink-muted">Stock shown below is what&apos;s in {locationName}.</p>
+            </div>
+          )}
+        </div>
+      </Panel>
+
+      {/* Items */}
+      <Panel pad>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold text-ink">Items</h2>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setLines((p) => [...p, { ...emptyLine }])}
+              className="px-3 py-1.5"
+            >
+              + Add line
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setLines((p) => [...p, { ...emptyCustom }])}
+              className="px-3 py-1.5"
+            >
+              + Custom item
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-5">
+          {lines.map((l, i) => {
+            // A stock line has no unit until a product is picked: show neutral labels
+            // rather than defaulting to "pcs" (that read as "cost per piece" on feet goods).
+            const unit: Unit | null =
+              l.kind === "custom"
+                ? (units.find((u) => u.id === l.unitId) ?? PIECE)
+                : (products.find((p) => p.id === l.productId)?.unit ?? null);
+            const removeBtn = (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setLines((p) => (p.length === 1 ? p : p.filter((_, x) => x !== i)))}
+                className="px-3 py-2"
+                disabled={lines.length === 1}
+                aria-label="Remove line"
+              >
+                ✕
+              </Button>
+            );
+            const qtyInput = (
+              <Input
+                type="number"
+                min={0}
+                step={qtyStep(unit)}
+                placeholder={unit ? `Qty (${unit.short})` : "Qty"}
+                aria-label={unit ? `Quantity in ${unit.short}` : "Quantity"}
+                value={l.qty}
+                onChange={(e) => updateLine(i, { qty: e.target.value })}
+              />
+            );
+            const rateInput = (
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                placeholder={unit ? `Rate/${unit.short} Rs` : "Rate Rs"}
+                aria-label={unit ? `Rate per ${unit.name.toLowerCase()} in rupees` : "Rate in rupees"}
+                value={l.isSample ? "" : l.rateRs}
+                disabled={l.isSample}
+                onChange={(e) => updateLine(i, { rateRs: e.target.value })}
+              />
+            );
+
+            if (l.kind === "custom") {
+              return (
+                <div key={i} className="rounded-control border border-dashed border-line-strong p-3">
+                  <p className="mb-2 text-[13px] font-medium text-ink-muted">
+                    Custom item — not from stock (e.g. bought from outside for this customer)
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_110px_100px_120px_auto] sm:items-center">
+                    <Input
+                      placeholder="Item name"
+                      aria-label="Custom item name"
+                      maxLength={120}
+                      value={l.description}
+                      onChange={(e) => updateLine(i, { description: e.target.value })}
+                    />
+                    <Select
+                      value={l.unitId}
+                      onChange={(e) => updateLine(i, { unitId: e.target.value })}
+                      aria-label="Unit"
+                    >
+                      {units.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </Select>
+                    {qtyInput}
+                    {rateInput}
+                    {removeBtn}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    <label htmlFor={`cost-${i}`} className="text-ink-muted">
+                      Your cost per {(unit ?? PIECE).name.toLowerCase()} (optional, for profit)
+                    </label>
+                    <div className="w-36">
+                      <Input
+                        id={`cost-${i}`}
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        placeholder="Rs"
+                        value={l.costRs}
+                        onChange={(e) => updateLine(i, { costRs: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            const product = productsAt.find((p) => p.id === l.productId);
+            return (
+              <div key={i} className="rounded-control border border-line p-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_110px_120px_auto] sm:items-center">
+                  <ProductPicker
+                    products={productsAt}
+                    value={l.productId}
+                    onChange={(id) => onProductChange(i, id)}
+                  />
+                  {qtyInput}
+                  {rateInput}
+                  {removeBtn}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-4 text-xs">
+                  <label className="flex items-center gap-1.5 text-ink-muted">
+                    <input
+                      type="checkbox"
+                      checked={l.isSample}
+                      onChange={(e) => updateLine(i, { isSample: e.target.checked })}
+                    />
+                    Free sample / bonus
+                  </label>
+                  {product && (product.colors?.length ?? 0) > 0 && (
+                    <LineColorSelect product={product} value={l.colorId} onChange={(colorId) => updateLine(i, { colorId })} />
+                  )}
+                  {product && typeof product.stock === "number" && (
+                    <span className="text-ink-muted">
+                      {chooseLocation ? `In ${locationName}:` : "In stock:"}{" "}
+                      {l.colorId
+                        ? formatQtyUnit(product.colorStock?.[l.colorId] ?? 0, product.unit)
+                        : formatQtyUnit(product.stock, product.unit)}
+                    </span>
+                  )}
+                  {l.lastHint && <span className="text-ink-muted">{l.lastHint}</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex justify-between border-t border-line pt-4 text-base">
+          <span className="font-medium text-ink-muted">{isQuote ? "Quotation total" : "Bill total"}</span>
+          <span className="font-semibold text-ink">{formatPKR(totalPaisa)}</span>
+        </div>
+      </Panel>
+
+      {/* Payments — split supported. On a quotation these are the terms only:
+          nothing is recorded until it becomes a bill. */}
+      <Panel pad>
+        <div className="mb-1 flex items-center justify-between">
+          <h2 className="font-semibold text-ink">Payment</h2>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setPayments((p) => [...p, { ...emptyPay }])}
+            className="px-3 py-1.5"
+          >
+            + Split payment
+          </Button>
+        </div>
+        <p className="mb-3 text-[13px] text-ink-muted">
+          {isQuote
+            ? "What the customer will pay when they order, and how. The rest is shown as going on udhaar. Nothing is recorded until the quotation becomes a bill."
+            : "Enter what the customer pays now. Leave blank (or pay less than the total) and the rest goes on their udhaar account."}
+        </p>
+
+        <div className="space-y-3">
+          {payments.map((p, i) => (
+            <div key={i} className="rounded-control border border-line p-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[140px_1fr_auto] sm:items-center">
+                <Select
+                  value={p.method}
+                  onChange={(e) => updatePay(i, { method: e.target.value as Pay["method"] })}
+                  aria-label="Payment method"
+                >
+                  <option value="CASH">Cash</option>
+                  <option value="ONLINE">Online transfer</option>
+                  <option value="CHEQUE">Cheque</option>
+                </Select>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Amount Rs"
+                  value={p.amountRs}
+                  onChange={(e) => updatePay(i, { amountRs: e.target.value })}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setPayments((prev) => (prev.length === 1 ? prev : prev.filter((_, x) => x !== i)))}
+                  className="px-3 py-2"
+                  disabled={payments.length === 1}
+                >
+                  ✕
+                </Button>
+              </div>
+              {p.method === "CHEQUE" && (
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <Input placeholder="Cheque number" value={p.chequeNumber} onChange={(e) => updatePay(i, { chequeNumber: e.target.value })} />
+                  <Input placeholder="Bank" value={p.chequeBank} onChange={(e) => updatePay(i, { chequeBank: e.target.value })} />
+                  <Input type="date" value={p.chequeDate} onChange={(e) => updatePay(i, { chequeDate: e.target.value })} />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 space-y-1 border-t border-line pt-4 text-sm">
+          <div className="flex justify-between">
+            <span className="text-ink-muted">{isQuote ? "Pays on order" : "Paying now"}</span>
+            <span className="font-medium">{formatPKR(paidPaisa)}</span>
+          </div>
+          <div className="flex justify-between text-base">
+            <span className="font-medium text-ink-muted">Goes on udhaar</span>
+            <span className={`font-semibold ${udhaarPaisa > 0 ? "text-warn" : "text-ink"}`}>
+              {formatPKR(udhaarPaisa)}
+            </span>
+          </div>
+        </div>
+      </Panel>
+
+      {/* Warnings */}
+      {shortStock && (
+        <Panel className="border-bad/30 bg-bad-soft p-4">
+          <p className="text-[15px] font-semibold text-bad">Not enough stock</p>
+          <ul className="mt-1 list-disc pl-5 text-[15px] text-bad">
+            {shortStock.map((s) => (
+              <li key={`${s.productId}:${s.colorId ?? ""}`}>
+                {s.name}: asking for {formatQtyUnit(s.requested, s.unit)}, only{" "}
+                <strong>{formatQtyUnit(s.available, s.unit)}</strong> {chooseLocation ? `in ${s.location}` : "in stock"}
+                {s.elsewhere.length > 0 && (
+                  <span className="text-ink">
+                    {" "}
+                    — {s.elsewhere.map((e) => `${e.location} has ${formatQtyUnit(e.available, s.unit)}`).join(", ")}: transfer it
+                    first, or sell from there
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button type="button" onClick={() => splitFromOutside(shortStock)} disabled={pending}>
+              Use what&apos;s in stock + add the rest from outside
+            </Button>
+            <Button type="button" variant="danger" onClick={() => proceed("shortStock")} disabled={pending}>
+              Sell anyway (stock goes negative)
+            </Button>
+            <Button type="button" variant="secondary" onClick={clearWarnings}>
+              Go back
+            </Button>
+          </div>
+        </Panel>
+      )}
+
+      {belowCost && (
+        <Panel className="border-warn/30 bg-warn-soft p-4">
+          <p className="text-[15px] font-semibold text-warn">Warning: below cost — {belowCost.join(", ")}</p>
+          <p className="mt-1 text-[15px] text-ink">One or more lines are priced below cost. Save anyway?</p>
+          <div className="mt-3 flex gap-2">
+            <Button type="button" variant="danger" onClick={() => proceed("belowCost")} disabled={pending}>
+              Save anyway
+            </Button>
+            <Button type="button" variant="secondary" onClick={clearWarnings}>
+              Go back
+            </Button>
+          </div>
+        </Panel>
+      )}
+
+      {creditWarning && (
+        <Panel className="border-warn/30 bg-warn-soft p-4">
+          <p className="text-[15px] font-semibold text-warn">Over credit limit</p>
+          <p className="mt-1 text-[15px] text-ink">{creditWarning}</p>
+          <div className="mt-3 flex gap-2">
+            <Button type="button" variant="danger" onClick={() => proceed("overLimit")} disabled={pending}>
+              Approve anyway
+            </Button>
+            <Button type="button" variant="secondary" onClick={clearWarnings}>
+              Go back
+            </Button>
+          </div>
+        </Panel>
+      )}
+
+      {notice && <p className="text-[13px] text-ok">{notice}</p>}
+      {error && <p className="text-[13px] text-bad">{error}</p>}
+
+      {/* Running totals travel with the form — you never scroll up to check the
+          bill total before saving (design/DESIGN.md, sticky action bar). */}
+      {!shortStock && !belowCost && !creditWarning && (
+        <StickyActionBar>
+          <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+            <TotalReadout label={isQuote ? "Quotation total" : "Bill total"} value={formatPKR(totalPaisa)} />
+            <TotalReadout
+              label="On udhaar"
+              value={formatPKR(udhaarPaisa)}
+              tone={udhaarPaisa > 0 ? "warn" : "ink"}
+            />
+          </div>
+          <div className="flex gap-2.5">
+            <Button type="button" variant="secondary" onClick={() => router.push(isQuote || fromQuote ? "/quotations" : "/billing")}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => submit(acked)} disabled={pending}>
+              {pending
+                ? "Saving…"
+                : isQuote
+                  ? quote
+                    ? `Update quotation Q-${quote.number}`
+                    : "Save quotation & print"
+                  : edit
+                    ? `Update bill #${edit.number}`
+                    : fromQuote
+                      ? `Make bill from Q-${fromQuote.number}`
+                      : "Save & print"}
+            </Button>
+          </div>
+        </StickyActionBar>
+      )}
+    </div>
+  );
+}

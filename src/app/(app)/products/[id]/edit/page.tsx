@@ -1,0 +1,50 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/guards";
+import { listBrands, listCategories, listColors } from "@/lib/products";
+import { fromMilli } from "@/lib/qty";
+import { PageHeader } from "@/components/ui";
+import { ProductForm } from "../../new/product-form";
+
+export default async function EditProductPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const user = await requireUser();
+  const { id } = await params;
+
+  const [product, categories, brands, colors] = await Promise.all([
+    prisma.product.findUnique({ where: { id }, include: { colors: { select: { colorId: true } } } }),
+    listCategories(),
+    listBrands(),
+    listColors(),
+  ]);
+  if (!product) notFound();
+
+  return (
+    <div>
+      <PageHeader title={`Edit ${product.code}`} description="Change this product's details." />
+      <ProductForm
+        canSeeCost={user.role === "OWNER"}
+        categories={categories}
+        brands={brands}
+        colors={colors}
+        initial={{
+          id: product.id,
+          name: product.name,
+          size: product.size,
+          variant: product.variant,
+          brandId: product.brandId,
+          model: product.model,
+          specification: product.specification,
+          colorIds: product.colors.map((c) => c.colorId),
+          categoryId: product.categoryId,
+          minStock: fromMilli(product.minStockMilli),
+          // Staff never see cost, so it isn't sent to their browser at all.
+          latestCostRs: user.role === "OWNER" ? product.latestCostPaisa / 100 : 0,
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,238 @@
+// Purchasing domain logic (spec features 7-10).
+//
+// `allocateLandedCost` is pure. The apply/reverse pair below is the single place
+// that knows what a purchase writes to the rest of the system — line items,
+// stock-in movements and the supplier payable — so create, edit and delete all
+// stay in step. Both take a transaction client, which also lets the verify
+// script exercise the real shipped code inside a rolled-back transaction.
+
+import type { Prisma } from "@/generated/prisma/client";
+import { MILLI, lineAmount } from "@/lib/qty";
+import { SHOP_LOCATION_ID, locStockKey } from "@/lib/locations";
+
+type Tx = Prisma.TransactionClient;
+
+export type PurchaseLineInput = {
+  productId: string;
+  qtyMilli: number; // thousandths of the product unit (src/lib/qty.ts)
+  colorId: string | null; // the color variant received, when the product has colors
+  supplierUnitCostPaisa: number; // per one unit
+};
+
+export type AllocatedLine = PurchaseLineInput & {
+  lineValuePaisa: number;
+  landedUnitCostPaisa: number;
+};
+
+export function allocateLandedCost(
+  lines: PurchaseLineInput[],
+  extrasPaisa: number
+): { lines: AllocatedLine[]; totalValuePaisa: number } {
+  const withValue = lines.map((l) => ({
+    ...l,
+    lineValuePaisa: lineAmount(l.qtyMilli, l.supplierUnitCostPaisa),
+  }));
+  const totalValuePaisa = withValue.reduce((s, l) => s + l.lineValuePaisa, 0);
+
+  const allocated = withValue.map((l) => {
+    const share =
+      totalValuePaisa > 0
+        ? Math.round((extrasPaisa * l.lineValuePaisa) / totalValuePaisa)
+        : Math.round(extrasPaisa / withValue.length);
+    const landedUnitCostPaisa =
+      l.supplierUnitCostPaisa + (l.qtyMilli > 0 ? Math.round((share * MILLI) / l.qtyMilli) : 0);
+    return { ...l, landedUnitCostPaisa };
+  });
+
+  return { lines: allocated, totalValuePaisa };
+}
+
+// ---------------------------------------------------------------------------
+// Effects of a purchase on stock, cost and payables
+// ---------------------------------------------------------------------------
+
+// Latest-cost method (feature 9): value stock at the most recent cost. After an
+// edit or delete the "most recent" purchase may have changed, so re-derive it
+// from whatever PURCHASE_IN movements remain. If none remain the product's cost
+// came from somewhere else (opening stock, manual edit) — leave it alone, which
+// is why this is an UPDATE ... FROM and not a blanket write.
+//
+// One statement for every product involved, deliberately. Doing this per product
+// meant two round-trips each, and against hosted Postgres a five-line purchase
+// blew the 5s interactive-transaction limit (P2028).
+export async function recomputeLatestCosts(tx: Tx, productIds: string[]) {
+  if (productIds.length === 0) return;
+  await tx.$executeRaw`
+    UPDATE "Product" p
+    SET "latestCostPaisa" = m."unitCostPaisa"
+    FROM (
+      SELECT DISTINCT ON ("productId") "productId", "unitCostPaisa"
+      FROM "StockMovement"
+      WHERE "type" = 'PURCHASE_IN' AND "productId" = ANY(${productIds})
+      ORDER BY "productId", "createdAt" DESC, "id" DESC
+    ) m
+    WHERE p."id" = m."productId"
+  `;
+}
+
+// Undo a purchase's line items, stock-in and payable. Leaves the Purchase row.
+export async function reversePurchaseEffects(
+  tx: Tx,
+  purchase: { id: string; supplierId: string | null }
+) {
+  await tx.stockMovement.deleteMany({ where: { purchaseId: purchase.id } });
+
+  // Charges raised by this purchase. Rows created before the purchaseId column
+  // existed are matched on the note they were written with.
+  await tx.supplierLedgerEntry.deleteMany({
+    where: {
+      OR: [
+        { purchaseId: purchase.id },
+        ...(purchase.supplierId
+          ? [
+              {
+                purchaseId: null,
+                supplierId: purchase.supplierId,
+                direction: "CHARGE" as const,
+                note: `Purchase ${purchase.id.slice(-6)}`,
+              },
+            ]
+          : []),
+      ],
+    },
+  });
+
+  await tx.purchaseItem.deleteMany({ where: { purchaseId: purchase.id } });
+}
+
+// Write the line items, stock-in and payable for a Purchase row that exists.
+// `locationId`: where the goods were received (client C). Defaults to Shop.
+export async function applyPurchaseEffects(
+  tx: Tx,
+  purchase: { id: string; number: number; supplierId: string | null; onCredit: boolean },
+  computed: AllocatedLine[],
+  totalValuePaisa: number,
+  locationId: string = SHOP_LOCATION_ID
+) {
+  await tx.purchaseItem.createMany({
+    data: computed.map((c) => ({
+      purchaseId: purchase.id,
+      productId: c.productId,
+      qtyMilli: c.qtyMilli,
+      colorId: c.colorId,
+      locationId,
+      supplierUnitCostPaisa: c.supplierUnitCostPaisa,
+      landedUnitCostPaisa: c.landedUnitCostPaisa,
+    })),
+  });
+
+  // Stock in (feature 7) at the true landed cost. One insert for every line —
+  // a create per line is what pushed this transaction past its time limit.
+  await tx.stockMovement.createMany({
+    data: computed.map((c) => ({
+      productId: c.productId,
+      type: "PURCHASE_IN" as const,
+      qtyMilli: c.qtyMilli,
+      colorId: c.colorId,
+      locationId,
+      unitCostPaisa: c.landedUnitCostPaisa,
+      reason: "Purchase received",
+      purchaseId: purchase.id,
+    })),
+  });
+
+  // Credit purchase posts to the supplier's payable (feature 10) — supplier price only.
+  if (purchase.onCredit && purchase.supplierId) {
+    await tx.supplierLedgerEntry.create({
+      data: {
+        supplierId: purchase.supplierId,
+        direction: "CHARGE",
+        amountPaisa: totalValuePaisa,
+        note: `Purchase #${purchase.number}`,
+        purchaseId: purchase.id,
+      },
+    });
+  }
+}
+
+// Net stock change per product + color (thousandths) when a purchase's lines change:
+// the old quantity comes back out, the new quantity goes in. A product on both sides nets out, which
+// is why this is a map keyed by product and not a per-line diff. Pure, so the
+// sign convention can be tested directly — it feeds `findShortProducts`, whose
+// answer decides whether an edit or delete is allowed at all.
+//
+// Deleting a purchase is the same calculation with no new lines.
+//
+// Keyed per product + color + LOCATION (locStockKey): moving 50 m from Black to
+// Blue nets −50 Black / +50 Blue, and re-receiving a line into the Warehouse
+// instead of Shop nets −qty Shop / +qty Warehouse — never zero. Old items carry the
+// location they were received into; new lines arrive at `newLocationId`. Missing
+// locations mean Shop (everything before locations existed).
+type DeltaItem = { productId: string; colorId: string | null; qtyMilli: number; locationId?: string };
+export function stockDelta(
+  oldItems: DeltaItem[],
+  newLines: DeltaItem[] = [],
+  newLocationId: string = SHOP_LOCATION_ID
+): Map<string, number> {
+  const delta = new Map<string, number>();
+  for (const it of oldItems) {
+    const k = locStockKey(it.productId, it.colorId, it.locationId ?? SHOP_LOCATION_ID);
+    delta.set(k, (delta.get(k) ?? 0) - it.qtyMilli);
+  }
+  for (const l of newLines) {
+    const k = locStockKey(l.productId, l.colorId, l.locationId ?? newLocationId);
+    delta.set(k, (delta.get(k) ?? 0) + l.qtyMilli);
+  }
+  return delta;
+}
+
+/**
+ * The product ids in a stockDelta map. Its keys are "product|color|location", NOT
+ * product ids — passing the keys straight to recomputeLatestCosts (as edit and
+ * delete used to, since colors arrived) matched no product, so a deleted
+ * purchase's cost silently stayed as the product's latest cost.
+ */
+export function productIdsOf(delta: Map<string, number>): string[] {
+  return [...new Set([...delta.keys()].map((k) => k.split("|")[0]))];
+}
+
+// Removing or shrinking a received line takes stock back out. If those pieces
+// have already been sold the count would go negative, so the caller refuses and
+// names the products — the owner should void the bills (or adjust stock) first.
+// Checked per location: taking 50 back out of the Warehouse needs 50 in the
+// Warehouse, whatever Shop holds.
+export async function findShortProducts(
+  tx: Tx,
+  deltaByProduct: Map<string, number>
+): Promise<string[]> {
+  // Keys are locStockKey(productId, colorId, locationId).
+  const ids = productIdsOf(deltaByProduct);
+  if (ids.length === 0) return [];
+
+  const [grouped, products, colors, locations] = await Promise.all([
+    tx.stockMovement.groupBy({
+      by: ["productId", "colorId", "locationId"],
+      _sum: { qtyMilli: true },
+      where: { productId: { in: ids } },
+    }),
+    tx.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }),
+    tx.color.findMany({ select: { id: true, name: true } }),
+    tx.location.findMany({ select: { id: true, name: true } }),
+  ]);
+
+  const stock = new Map(grouped.map((g) => [locStockKey(g.productId, g.colorId, g.locationId), g._sum.qtyMilli ?? 0]));
+  const names = new Map(products.map((p) => [p.id, p.name]));
+  const colorNames = new Map(colors.map((c) => [c.id, c.name]));
+  const locationNames = new Map(locations.map((l) => [l.id, l.name]));
+
+  const short: string[] = [];
+  for (const [key, delta] of deltaByProduct) {
+    if ((stock.get(key) ?? 0) + delta < 0) {
+      const [productId, colorId, locationId] = key.split("|");
+      const name = names.get(productId) ?? productId;
+      const where = locationId && locationId !== SHOP_LOCATION_ID ? ` in ${locationNames.get(locationId) ?? "another location"}` : "";
+      short.push((colorId ? `${name} (${colorNames.get(colorId) ?? "color"})` : name) + where);
+    }
+  }
+  return short;
+}

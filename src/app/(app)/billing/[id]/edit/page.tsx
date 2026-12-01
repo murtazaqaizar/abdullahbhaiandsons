@@ -1,0 +1,68 @@
+import { notFound, redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/guards";
+import { toPickerProducts } from "@/lib/picker";
+import { PRODUCT_INCLUDE, listUnits } from "@/lib/products";
+import { fromMilli } from "@/lib/qty";
+import { dateInputValue, todayInputValue } from "@/lib/dates";
+import { locationChoice } from "@/lib/stock";
+import { PageHeader } from "@/components/ui";
+import { BillingBuilder } from "../../new/billing-builder";
+
+export default async function EditBillPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await requireUser();
+  const { id } = await params;
+
+  const invoice = await prisma.invoice.findUnique({
+    where: { id },
+    include: { items: true, payments: true },
+  });
+  if (!invoice) notFound();
+  if (invoice.status === "VOIDED") redirect("/billing");
+
+  const [products, customers] = await Promise.all([
+    prisma.product.findMany({ where: { active: true }, include: PRODUCT_INCLUDE, orderBy: { code: "asc" } }),
+    prisma.customer.findMany({ where: { active: true }, orderBy: [{ isCashCustomer: "desc" }, { name: "asc" }] }),
+  ]);
+
+  return (
+    <div>
+      <PageHeader
+        title={`Edit bill #${invoice.number}`}
+        description="Change the date, the items or the payment. Stock and the customer's balance are corrected automatically."
+      />
+      <BillingBuilder
+        products={await toPickerProducts(products)}
+        customers={customers.map((c) => ({ id: c.id, name: c.name, isCash: c.isCashCustomer }))}
+        units={await listUnits()}
+        today={todayInputValue()}
+        {...await locationChoice(products.map((p) => p.id))}
+        edit={{
+          invoiceId: invoice.id,
+          number: invoice.number,
+          customerId: invoice.customerId,
+          date: dateInputValue(invoice.date),
+          // A bill sells from one location; its stock lines all carry it.
+          locationId: invoice.items.find((it) => it.productId)?.locationId,
+          lines: invoice.items.map((it) => ({
+            productId: it.productId,
+            colorId: it.colorId,
+            description: it.description,
+            unit: it.unit,
+            qty: fromMilli(it.qtyMilli),
+            rateRs: it.ratePaisa / 100,
+            // Cost goes to the browser only for custom lines (typed in by the
+            // user). A stock line's cost is the owner's, and staff open this page.
+            costRs: it.productId ? 0 : it.unitCostPaisa / 100,
+            isSample: it.isSample,
+          })),
+          payments: invoice.payments.map((p) => ({ method: p.method as "CASH" | "CHEQUE" | "ONLINE", amountRs: p.amountPaisa / 100 })),
+        }}
+      />
+    </div>
+  );
+}
