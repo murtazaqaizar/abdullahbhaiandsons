@@ -56,13 +56,19 @@ export function PrintSheet({
       <style>{`
         @page { size: A4; margin: ${artwork ? "0" : `${top}mm ${side}mm ${bottom}mm`}; }
         @media print {
+          .print-sheet-frame {
+            max-width: none !important;
+            width: 100% !important;
+          }
           .letterhead-layer {
             display: block !important;
             position: fixed;
-            top: 0;
-            left: 0;
-            width: ${A4_WIDTH_MM}mm;
-            height: ${A4_HEIGHT_MM}mm;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            max-width: none !important;
+            max-height: none !important;
+            object-fit: fill;
             /* 0, not -1: a negative z-index sinks it under the page's own
                backgrounds. The sheet sits above it at 1. */
             z-index: 0;
@@ -87,13 +93,35 @@ export function PrintSheet({
             top: ${dateField ? dateField.yMm : 0}mm;
             left: ${dateField ? dateField.xMm : 0}mm;
           }
+          /* iOS Safari ignores @page margins/size and locks position:fixed to the
+             narrow phone screen viewport during print, squishing the letterhead
+             into the left half of the sheet. Position it against the full-width
+             sheet frame instead, capped at 250mm so it fits both A4 and US Letter
+             without spilling onto a blank page 2. */
+          @supports (-webkit-touch-callout: none) {
+            .letterhead-layer {
+              position: absolute !important;
+              top: 0;
+              left: 0;
+              right: 0;
+              bottom: auto;
+              width: 100% !important;
+              height: auto !important;
+              max-width: none !important;
+              max-height: 250mm !important;
+              object-fit: fill;
+            }
+            .letterhead-date {
+              position: absolute !important;
+            }
+          }
         }
       `}</style>
       <div className="mx-auto max-w-[794px]">
         <PaperSelect artwork={artwork} marginsMm={{ top, side, bottom }} dateField={dateField} />
       </div>
 
-      <div className="relative mx-auto max-w-[794px]">
+      <div className="print-sheet-frame relative mx-auto max-w-[794px]">
         {artwork && (
           // eslint-disable-next-line @next/next/no-img-element
           <img

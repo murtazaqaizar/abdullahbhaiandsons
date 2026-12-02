@@ -10,7 +10,7 @@
 // win when A5 is picked.
 
 import { useSyncExternalStore } from "react";
-import { A5_ROOT_FONT_PT, A5_SCALE, PAPER, PAPER_SIZES, parsePaper, type PaperSize } from "@/lib/paper";
+import { A5_ROOT_FONT_PT, A5_SCALE, PAPER_SIZES, parsePaper, type PaperSize } from "@/lib/paper";
 
 const KEY = "print-paper";
 const CHANGED = "print-paper-changed";
@@ -62,21 +62,24 @@ export function PaperSelect({
     <>
       {paper === "A5" && (
         <style>{`
+          @page { size: A5; margin: ${artwork ? "0" : `${mm(top)} ${mm(side)} ${mm(bottom)}`}; }
           @media print {
-            @page { size: A5; margin: ${artwork ? "0" : `${mm(top)} ${mm(side)} ${mm(bottom)}`}; }
-            html, body { font-size: ${A5_ROOT_FONT_PT}pt !important; }
-            .letterhead-layer {
-              width: ${PAPER.A5.widthMm}mm !important;
-              height: ${PAPER.A5.heightMm}mm !important;
-            }
-            /* The A4 layout, shrunk onto the A5 sheet. Its margins are padding in
-               A4 millimetres, so they shrink with it and still clear the
-               letterhead, which shrinks by the same amount. */
-            .print-sheet { zoom: ${k}; }
-            ${
-              dateField
-                ? `.letterhead-date { top: ${mm(dateField.yMm)} !important; left: ${mm(dateField.xMm)} !important; font-size: ${(10 * k).toFixed(2)}pt !important; }`
-                : ""
+            /* Scale root font-size (rem) and letterhead padding directly instead
+               of CSS zoom: Safari ignores zoom on rem units, leaving tables and
+               totals oversized while margins shrink. */
+            html, body { font-size: ${(A5_ROOT_FONT_PT * k).toFixed(2)}pt !important; }
+            /* Shrink letterhead padding only on browsers that honour @page size.
+               iOS Safari still prints an A4/Letter sheet, so keeping A4 padding
+               there keeps the text clear of the letterhead header. */
+            @supports not (-webkit-touch-callout: none) {
+              .print-sheet.has-letterhead {
+                padding: ${mm(top)} ${mm(side)} ${mm(bottom)} !important;
+              }
+              ${
+                dateField
+                  ? `.letterhead-date { top: ${mm(dateField.yMm)} !important; left: ${mm(dateField.xMm)} !important; font-size: ${(10 * k).toFixed(2)}pt !important; }`
+                  : ""
+              }
             }
           }
         `}</style>
