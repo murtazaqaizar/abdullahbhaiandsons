@@ -24,7 +24,7 @@ export function AddCustomer({ canSetOpening }: { canSetOpening: boolean }) {
         {canSetOpening && (
           <>
             <div>
-              <Label htmlFor="c-opening">Opening udhaar (Rs)</Label>
+              <Label htmlFor="c-opening">Opening credit (Rs)</Label>
               <Input id="c-opening" name="openingBalanceRs" type="number" min={0} step="0.01" defaultValue={0} className={numInputClass} />
             </div>
             <div>

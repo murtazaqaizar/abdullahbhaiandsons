@@ -107,7 +107,7 @@ export default async function InvoicePrintPage({
           <div className="text-right">
             <p className="text-ink-muted">Payment</p>
             {invoice.payments.length === 0 ? (
-              <p className="font-medium">UDHAAR</p>
+              <p className="font-medium">CREDIT</p>
             ) : (
               invoice.payments.map((p) => (
                 <p key={p.id} className="font-medium">
@@ -189,7 +189,7 @@ export default async function InvoicePrintPage({
             )}
             {owing > 0 && (
               <div className="flex justify-between font-semibold text-ink">
-                <span>Balance (udhaar)</span>
+                <span>Balance (credit)</span>
                 <span>{formatPKR(owing)}</span>
               </div>
             )}

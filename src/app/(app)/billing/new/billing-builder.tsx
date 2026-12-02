@@ -570,8 +570,8 @@ export function BillingBuilder({
         </div>
         <p className="mb-3 text-[13px] text-ink-muted">
           {isQuote
-            ? "What the customer will pay when they order, and how. The rest is shown as going on udhaar. Nothing is recorded until the quotation becomes a bill."
-            : "Enter what the customer pays now. Leave blank (or pay less than the total) and the rest goes on their udhaar account."}
+            ? "What the customer will pay when they order, and how. The rest is shown as going on credit. Nothing is recorded until the quotation becomes a bill."
+            : "Enter what the customer pays now. Leave blank (or pay less than the total) and the rest goes on their credit account."}
         </p>
 
         <div className="space-y-3">
@@ -622,7 +622,7 @@ export function BillingBuilder({
             <span className="font-medium">{formatPKR(paidPaisa)}</span>
           </div>
           <div className="flex justify-between text-base">
-            <span className="font-medium text-ink-muted">Goes on udhaar</span>
+            <span className="font-medium text-ink-muted">Goes on credit</span>
             <span className={`font-semibold ${udhaarPaisa > 0 ? "text-warn" : "text-ink"}`}>
               {formatPKR(udhaarPaisa)}
             </span>
@@ -703,7 +703,7 @@ export function BillingBuilder({
           <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
             <TotalReadout label={isQuote ? "Quotation total" : "Bill total"} value={formatPKR(totalPaisa)} />
             <TotalReadout
-              label="On udhaar"
+              label="On credit"
               value={formatPKR(udhaarPaisa)}
               tone={udhaarPaisa > 0 ? "warn" : "ink"}
             />

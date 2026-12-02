@@ -39,7 +39,7 @@ export default async function AgingPage() {
     <div>
       <PageHeader
         title="Who owes me"
-        description="Outstanding udhaar broken down by how old it is. Chase the right-hand columns first."
+        description="Outstanding credit broken down by how old it is. Chase the right-hand columns first."
       />
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">

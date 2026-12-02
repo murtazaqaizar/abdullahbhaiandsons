@@ -40,7 +40,7 @@ export function CustomerEditForm({
         {canSeeMoney && (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
-              <Label htmlFor="openingBalanceRs">Opening udhaar (Rs)</Label>
+              <Label htmlFor="openingBalanceRs">Opening credit (Rs)</Label>
               <Input id="openingBalanceRs" name="openingBalanceRs" type="number" min={0} step="0.01" defaultValue={initial.openingBalanceRs} className={numInputClass} />
             </div>
             <div>

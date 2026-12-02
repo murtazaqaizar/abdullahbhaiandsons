@@ -41,7 +41,7 @@ export default async function QuotationPrintPage({
   if (!quote) notFound();
 
   const total = sumLines(quote.items);
-  // Terms only — what will be paid on order. The rest is shown as going on udhaar.
+  // Terms only — what will be paid on order. The rest is shown as going on credit.
   const payNow = quote.payments.reduce((s, p) => s + p.amountPaisa, 0);
   const onCredit = total - payNow;
   const waText = `Assalam-o-Alaikum ${quote.customer.name}, here is our quotation Q-${quote.number} from ${settings.name} for ${formatPKR(total)}. JazakAllah.`;
@@ -106,7 +106,7 @@ export default async function QuotationPrintPage({
           <div className="text-right">
             <p className="text-ink-muted">Payment</p>
             {quote.payments.length === 0 ? (
-              <p className="font-medium">UDHAAR</p>
+              <p className="font-medium">CREDIT</p>
             ) : (
               quote.payments.map((p) => (
                 <p key={p.id} className="font-medium">
@@ -178,7 +178,7 @@ export default async function QuotationPrintPage({
             )}
             {onCredit > 0 && (
               <div className="flex justify-between font-semibold text-ink">
-                <span>Balance (udhaar)</span>
+                <span>Balance (credit)</span>
                 <span>{formatPKR(onCredit)}</span>
               </div>
             )}

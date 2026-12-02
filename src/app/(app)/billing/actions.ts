@@ -259,7 +259,7 @@ export async function createInvoice(input: unknown): Promise<InvoiceResult> {
       "Invoice",
       result.id,
       `Bill #${result.number} for ${customer.name} — ${formatPKR(total)}${
-        udhaarPaisa > 0 ? ` (${formatPKR(udhaarPaisa)} on udhaar)` : ""
+        udhaarPaisa > 0 ? ` (${formatPKR(udhaarPaisa)} on credit)` : ""
       }${quotation ? ` — from quotation Q-${quotation.number}` : ""}${
         location.id !== SHOP_LOCATION_ID ? ` — sold from ${location.name}` : ""
       }`

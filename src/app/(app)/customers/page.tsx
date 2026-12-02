@@ -95,7 +95,7 @@ export default async function CustomersPage({
               ? "No hidden customers."
               : sp.q
                 ? "No customers match that search."
-                : "No customers yet. Add one to start billing on udhaar."}
+                : "No customers yet. Add one to start billing on credit."}
           </EmptyState>
         ) : (
           <div className="tablewrap">

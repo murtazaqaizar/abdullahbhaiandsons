@@ -106,7 +106,7 @@ export function ReturnBuilder({
               value={refundMethod}
               onChange={(e) => setRefundMethod(e.target.value as typeof refundMethod)}
             >
-              <option value="CREDIT_TO_ACCOUNT">Credit to their account (reduces udhaar)</option>
+              <option value="CREDIT_TO_ACCOUNT">Credit to their account (reduces what they owe)</option>
               <option value="CASH_REFUND">Cash refund (money paid back)</option>
             </Select>
           </div>

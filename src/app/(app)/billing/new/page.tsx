@@ -19,7 +19,7 @@ export default async function NewBillPage() {
     <div>
       <PageHeader
         title="New bill"
-        description="Search a product, set the negotiated rate, and record what the customer pays now — the rest goes on udhaar."
+        description="Search a product, set the negotiated rate, and record what the customer pays now — the rest goes on credit."
       />
       <BillingBuilder
         products={await toPickerProducts(products)}
