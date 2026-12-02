@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Abdullah Bhai &amp; Sons — A4 letterhead</title>
+<!--
+  Source of the A4 letterhead. Render to PDF with:
+    msedge --headless=new --no-pdf-header-footer --print-to-pdf=abs-letterhead-a4.pdf letterhead.html
+  then install with: npm run letterhead:set -- "design/letterhead/abs-letterhead-a4.pdf"
+
+  The app prints bills inside the largest blank rectangle of this page, so the
+  middle of the page must stay completely empty: header and footer only.
+  Colours are sampled from the logo: charcoal #1E2226, red #FC1419, deep red #960101.
+-->
+<style>
+  @page { size: A4; margin: 0; }
+  :root { --ink: #1e2226; --red: #fc1419; --deep: #960101; --muted: #4a4f55; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 210mm; height: 297mm; background: #fff; }
+  body {
+    position: relative; overflow: hidden;
+    font-family: "Segoe UI", Arial, sans-serif; color: var(--ink);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+
+  /* ---------- top ---------- */
+  .topbar { position: absolute; top: 0; left: 0; right: 0; height: 2.2mm;
+    background: linear-gradient(90deg, var(--deep), var(--red) 55%, var(--deep)); }
+
+  .head { position: absolute; top: 8mm; left: 14mm; right: 14mm; height: 30mm;
+    display: flex; align-items: center; justify-content: space-between; }
+  .head img { height: 24mm; width: auto; display: block; }
+
+  .contact { text-align: right; font-size: 9.6pt; line-height: 1.5; color: var(--ink); }
+  .contact .who { font-weight: 800; font-size: 17pt; letter-spacing: 1.4px; line-height: 1.1; margin-bottom: 2mm; color: var(--ink); }
+  .contact .who::after { content: ""; display: block; height: .7mm; width: 22mm; margin: 1.4mm 0 0 auto; background: linear-gradient(90deg, var(--deep), var(--red)); }
+  .contact .row { display: flex; justify-content: flex-end; align-items: center; gap: 2.2mm; }
+  .contact svg { width: 3.4mm; height: 3.4mm; flex: none; fill: var(--red); }
+
+  .swoosh-top { position: absolute; top: 40mm; left: 0; width: 210mm; height: 9mm; }
+
+  /* ---------- bottom ---------- */
+  .swoosh-bottom { position: absolute; bottom: 12mm; left: 0; width: 210mm; height: 7mm; }
+  .foot { position: absolute; bottom: 2.2mm; left: 0; right: 0; height: 9.8mm; background: var(--ink);
+    display: flex; align-items: center; justify-content: center; gap: 3.2mm;
+    color: #fff; font-size: 9pt; letter-spacing: .3px; }
+  .foot b { letter-spacing: 2.4px; }
+  .foot i { width: 1.4mm; height: 1.4mm; border-radius: 50%; background: var(--red); display: inline-block; }
+  .bottombar { position: absolute; bottom: 0; left: 0; right: 0; height: 2.2mm;
+    background: linear-gradient(90deg, var(--deep), var(--red) 45%, var(--deep)); }
+</style>
+</head>
+<body>
+  <div class="topbar"></div>
+
+  <header class="head">
+    <img src="abs-mark.png" alt="ABS">
+    <div class="contact">
+      <div class="who">ABDULLAH BHAI &amp; SONS</div>
+      <div class="row">Shop # 37-38, Bank Arcade, Serai Road, Karachi
+        <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></div>
+      <div class="row">0324-2805289
+        <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div>
+      <div class="row">hasnainjuzer00@gmail.com
+        <svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg></div>
+    </div>
+  </header>
+
+  <!-- Echo of the logo's arc: a tapered crescent, thick on the left, fading out right. -->
+  <svg class="swoosh-top" viewBox="0 0 210 9" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="g1" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#960101"/><stop offset=".45" stop-color="#fc1419"/><stop offset="1" stop-color="#fc1419" stop-opacity=".9"/>
+      </linearGradient>
+    </defs>
+    <path d="M14 7.2 C 70 1.6, 140 0.4, 196 3.2 C 140 1.9, 70 3.6, 14 8.4 Z" fill="url(#g1)"/>
+    <path d="M14 8.6 L196 8.6" stroke="#1e2226" stroke-width=".25"/>
+  </svg>
+
+  <svg class="swoosh-bottom" viewBox="0 0 210 7" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="g2" x1="1" x2="0" y1="0" y2="0">
+        <stop offset="0" stop-color="#960101"/><stop offset=".5" stop-color="#fc1419"/><stop offset="1" stop-color="#fc1419" stop-opacity=".9"/>
+      </linearGradient>
+    </defs>
+    <path d="M14 0.4 L196 0.4" stroke="#1e2226" stroke-width=".25"/>
+    <path d="M196 1.6 C 140 6.2, 70 7, 14 4.4 C 70 5.6, 140 4.6, 196 0.8 Z" fill="url(#g2)"/>
+  </svg>
+
+  <footer class="foot">
+    <i></i><b>ABDULLAH BHAI &amp; SONS</b><i></i>
+  </footer>
+  <div class="bottombar"></div>
+</body>
+</html>

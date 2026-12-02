@@ -1,5 +1,5 @@
-// The A4 sheet every printed document sits on, with the shop's letterhead
-// behind it.
+// The sheet every printed document sits on, with the shop's letterhead
+// behind it. Laid out for A4; PaperSelect shrinks it onto A5 when picked.
 //
 // Three things here are less obvious than they look:
 //
@@ -30,6 +30,7 @@ import {
   letterheadSrc,
   type BusinessSettings,
 } from "@/lib/letterhead";
+import { PaperSelect } from "@/components/paper-select";
 
 export function PrintSheet({
   settings,
@@ -88,6 +89,9 @@ export function PrintSheet({
           }
         }
       `}</style>
+      <div className="mx-auto max-w-[794px]">
+        <PaperSelect artwork={artwork} marginsMm={{ top, side, bottom }} dateField={dateField} />
+      </div>
 
       <div className="relative mx-auto max-w-[794px]">
         {artwork && (
