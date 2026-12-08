@@ -280,6 +280,8 @@ Once you add a second location (Categories → Stock locations), these choices a
 **To**, and add the products. The stock shown is what's in the "from" place — you can't move
 more than is there. Saving gives a numbered **transfer slip** to print and send with the goods
 (with *Sent by* / *Received by* lines). A transfer never changes your total stock — only where it is.
+The **Transfers** page lists every old voucher with the items moved. Search by product, voucher
+number or note, filter by location, or pick a date range.
 
 **On a bill**, if the chosen location is short, the warning says where else it is:
 *"only 5 pcs in Shop — Warehouse has 200 pcs: transfer it first, or sell from there."*
@@ -435,7 +437,7 @@ udhaar bill and every payment in order, and the closing balance.
 *Owner only.* Go to **Purchases** → **+ New purchase**.
 
 1. **Supplier** — pick the supplier, or leave as "none / cash purchase".
-2. Tick **On credit (payable)** if you haven't paid yet — this adds it to what you owe them.
+2. **Paid by** — *Cash in hand* or *Bank* takes the money out of that account; *On credit* adds it to what you owe the supplier (pay later from Suppliers).
 3. Tick **Import (landed cost)** if the goods came from abroad. Extra boxes appear:
    - **Freight**, **Customs duty**, **Clearing**, **Local transport**
 4. Add a line per product: **product**, **pieces received**, **cost per piece (Rs)**.
@@ -448,6 +450,9 @@ udhaar bill and every payment in order, and the closing balance.
   product its true **landed cost** per piece — not just the supplier's price.
 - Each product's **latest cost** updates, which is what profit is calculated from.
 - If it was on credit, the supplier's payable goes up.
+- If it was paid by cash or bank, the goods value plus any import extras come out of that account.
+
+**Receiving a purchase order:** open the order and press **Receive into stock**. The purchase form opens filled from the order: check what arrived, pick a product for any line typed by hand, choose **Paid by**, and save. The order is marked received. Deleting that purchase puts the order back to open.
 
 > **Example:** you import 10 pcs at Rs 100 and 10 pcs at Rs 50, with Rs 150 total extras.
 > The system charges Rs 100 of the extras to the first product (Rs 110/pc landed) and
@@ -461,9 +466,17 @@ udhaar bill and every payment in order, and the closing balance.
 
 - Add a supplier with the **Add supplier** form.
 - Each supplier shows the **payable** — what you currently owe them.
-- To record a payment, type the amount in their row and tap **Pay**. The payable drops and
-  your cash reduces.
-- The bottom row shows your **total payable** across all suppliers.
+- To record a quick payment, type the amount in their row, pick **Cash** or **Bank**, and tap
+  **Pay**. The payable drops and that account reduces.
+- Tap a supplier's name for their **statement**: every credit purchase with what is paid and
+  still owing on it, a running balance, and **Print / PDF**.
+- On the statement, **Pay supplier** lets you tick which credit purchases the payment is for.
+  Money not against a purchase is an advance and settles the oldest purchases first.
+- Ticked the wrong purchase? Under **Payments made**, tap **Remove** next to it and choose:
+  **Keep as advance** (the money stays paid to the supplier) or **Reduce the payment** (the
+  money goes back into cash or bank).
+- A supplier you paid more than you owe shows **Advance paid**.
+- The bottom row shows your **total payable** across all suppliers, with any advances beside it.
 
 ---
 
