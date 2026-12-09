@@ -10,6 +10,7 @@ import { formatPKR, rupeesToPaisa } from "@/lib/money";
 import { sumLines } from "@/lib/receivables";
 import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
+import { requireMoneyAccountId } from "@/lib/money-accounts";
 
 export type ActionResult = { ok: boolean; error?: string; message?: string };
 
@@ -271,17 +272,14 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
       // are tracked via the cheque register (Step 12) and clear later.
       if (method === "CASH" || method === "ONLINE") {
         const kind = method === "CASH" ? "CASH" : "BANK";
-        const account = await tx.moneyAccount.findFirst({ where: { kind } });
-        if (account) {
-          await tx.moneyMovement.create({
-            data: {
-              accountId: account.id,
-              type: "CUSTOMER_PAYMENT",
-              amountPaisa,
-              note: `Payment from customer`,
-            },
-          });
-        }
+        await tx.moneyMovement.create({
+          data: {
+            accountId: await requireMoneyAccountId(tx, kind),
+            type: "CUSTOMER_PAYMENT",
+            amountPaisa,
+            note: `Payment from customer`,
+          },
+        });
       }
       return payment;
     }, TX_OPTIONS);
@@ -350,17 +348,14 @@ export async function removeBillFromPayment(input: unknown): Promise<ActionResul
       }
       if (payment.method === "CASH" || payment.method === "ONLINE") {
         const kind = payment.method === "CASH" ? "CASH" : "BANK";
-        const account = await tx.moneyAccount.findFirst({ where: { kind } });
-        if (account) {
-          await tx.moneyMovement.create({
-            data: {
-              accountId: account.id,
-              type: "CUSTOMER_PAYMENT",
-              amountPaisa: -alloc.amountPaisa,
-              note: `Payment reduced: bill #${billNo} taken off (${payment.customer.name})`,
-            },
-          });
-        }
+        await tx.moneyMovement.create({
+          data: {
+            accountId: await requireMoneyAccountId(tx, kind),
+            type: "CUSTOMER_PAYMENT",
+            amountPaisa: -alloc.amountPaisa,
+            note: `Payment reduced: bill #${billNo} taken off (${payment.customer.name})`,
+          },
+        });
       }
     }, TX_OPTIONS);
 

@@ -8,6 +8,7 @@
 // interactive-transaction limit (P2028, see guide/DEBUG_LOG.md). A ten-line
 // bill must cost the same as a two-line one.
 
+import { accountIdOrThrow } from "@/lib/money-accounts";
 import type { Prisma } from "@/generated/prisma/client";
 import type { PaymentMethod } from "@/generated/prisma/enums";
 
@@ -48,7 +49,7 @@ export type ExistingPayment = {
 // Both money accounts in one query. This used to be looked up inside the
 // payment loop, so a three-payment bill read the same row three times.
 export async function getMoneyAccountIds(tx: Tx): Promise<Map<string, string>> {
-  const accounts = await tx.moneyAccount.findMany({ where: { kind: { in: ["CASH", "BANK"] } } });
+  const accounts = await tx.moneyAccount.findMany({ where: { kind: { in: ["CASH", "BANK"] } }, orderBy: { createdAt: "asc" } });
   const map = new Map<string, string>();
   for (const a of accounts) if (!map.has(a.kind)) map.set(a.kind, a.id);
   return map;
@@ -143,8 +144,7 @@ export async function writeInvoicePayments(
   if (direct.length > 0) {
     const accounts = await getMoneyAccountIds(tx);
     const movements = direct
-      .map((p) => ({ accountId: accounts.get(accountKindFor(p.method)), amountPaisa: p.amountPaisa }))
-      .filter((m): m is { accountId: string; amountPaisa: number } => Boolean(m.accountId))
+      .map((p) => ({ accountId: accountIdOrThrow(accounts, accountKindFor(p.method)), amountPaisa: p.amountPaisa }))
       .map((m) => ({
         accountId: m.accountId,
         type: "SALE_RECEIPT" as const,
@@ -209,8 +209,7 @@ export async function reverseInvoiceMoney(
 
   const accounts = await getMoneyAccountIds(tx);
   const movements = direct
-    .map((p) => ({ accountId: accounts.get(accountKindFor(p.method)), amountPaisa: p.amountPaisa }))
-    .filter((m): m is { accountId: string; amountPaisa: number } => Boolean(m.accountId))
+    .map((p) => ({ accountId: accountIdOrThrow(accounts, accountKindFor(p.method)), amountPaisa: p.amountPaisa }))
     .map((m) => ({
       accountId: m.accountId,
       type: "VOID_REVERSAL" as const,

@@ -98,8 +98,6 @@ export async function voidExpense(formData: FormData): Promise<ActionResult> {
     });
     if (!expense) return { ok: false, error: "Expense not found" };
     if (expense.voidedAt) return { ok: false, error: "Already voided" };
-    const closed = await closedPeriodError(expense.date, "This expense");
-    if (closed) return { ok: false, error: closed };
 
     // Put back exactly what left each account for this expense. An expense
     // entered before expenses were tied to their movement has none linked; those

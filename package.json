@@ -35,6 +35,8 @@
     "verify:letterhead": "tsx scripts/verify-letterhead.mts",
     "letterhead:set": "tsx scripts/set-letterhead.mts",
     "verify:expenses": "tsx scripts/verify-expenses.mts",
+    "verify:money-links": "tsx scripts/verify-money-links.mts",
+    "verify:money-account-required": "tsx scripts/verify-money-account-required.mts",
     "demo:seed": "tsx scripts/seed-demo.mts"
   },
   "dependencies": {
