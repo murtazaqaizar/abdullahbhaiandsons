@@ -101,6 +101,7 @@ export default async function PurchaseDetailPage({
         ) : (
           <Badge tone="neutral">Local purchase</Badge>
         )}
+        {purchase.noStock && <Badge tone="neutral">Not added to stock — bought for outside sale</Badge>}
         {purchase.onCredit ? (
           <Badge tone="amber">On credit — added to payables</Badge>
         ) : purchase.paidFrom ? (
@@ -243,7 +244,7 @@ export default async function PurchaseDetailPage({
             )}
 
             <div className="mt-4 border-t border-line pt-3">
-              <Row label="Added to stock" value={totalQty} />
+              <Row label="Added to stock" value={purchase.noStock ? "Nothing (bought for outside sale)" : totalQty} />
               <Row
                 label="Stock movements recorded"
                 value={String(purchase.movements.length)}

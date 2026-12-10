@@ -332,6 +332,10 @@ model Purchase {
   clearingPaisa  Int       @default(0)
   transportPaisa Int       @default(0)
   notes          String?
+  // Bought for an outside sale (client request 2026-12-10): the purchase is
+  // recorded (supplier payable, cash/bank) but writes no stock and leaves the
+  // product's cost alone. Its lines still name products, for the record.
+  noStock        Boolean   @default(false)
   createdAt      DateTime  @default(now())
 
   items         PurchaseItem[]

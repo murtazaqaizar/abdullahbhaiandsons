@@ -54,6 +54,8 @@ const purchaseSchema = z.object({
   notes: z.string().optional(),
   // Where the goods arrive (client C). Blank = Shop.
   locationId: z.string().optional(),
+  // Bought for an outside sale (client request 2026-12-10): no stock, no cost change.
+  noStock: z.boolean().default(false),
   items: z.array(itemSchema).min(1, "Add at least one line"),
 });
 
@@ -154,6 +156,7 @@ export async function createPurchase(input: unknown): Promise<ActionResult> {
           clearingPaisa: rupeesToPaisa(d.clearingRs),
           transportPaisa: rupeesToPaisa(d.transportRs),
           notes: d.notes || (po ? `From ${poLabel(po.number)}` : null),
+          noStock: d.noStock,
         },
       });
 
@@ -176,7 +179,7 @@ export async function createPurchase(input: unknown): Promise<ActionResult> {
       "Purchase",
       created.id,
       `Recorded purchase #${created.number} — ${computed.length} line(s), goods value ${formatPKR(totalValue)}, ${PAID_WORD[d.paidBy]}` +
-        (location.id !== SHOP_LOCATION_ID ? `, received into ${location.name}` : "") +
+        (d.noStock ? ", not added to stock (outside sale)" : location.id !== SHOP_LOCATION_ID ? `, received into ${location.name}` : "") +
         (po ? `, from ${poLabel(po.number)}` : "")
     );
 
@@ -220,7 +223,8 @@ export async function updatePurchase(input: unknown): Promise<ActionResult> {
     const { lines: computed, totalValuePaisa: totalValue } = computeLines(d);
 
     // Old lines come out of where they were received; new lines go into `location`.
-    const delta = stockDelta(existing.items, computed, location.id);
+    // A no-stock purchase (before or after) has no stock on that side.
+    const delta = stockDelta(existing.noStock ? [] : existing.items, d.noStock ? [] : computed, location.id);
     const short = await findShortProducts(prisma, delta);
     if (short.length > 0) {
       return {
@@ -243,6 +247,7 @@ export async function updatePurchase(input: unknown): Promise<ActionResult> {
           clearingPaisa: rupeesToPaisa(d.clearingRs),
           transportPaisa: rupeesToPaisa(d.transportRs),
           notes: d.notes || null,
+          noStock: d.noStock,
         },
       });
 
@@ -257,7 +262,8 @@ export async function updatePurchase(input: unknown): Promise<ActionResult> {
       "PURCHASE_EDIT",
       "Purchase",
       d.purchaseId,
-      `Edited purchase #${existing.number} — now ${computed.length} line(s), goods value ${formatPKR(totalValue)}, ${PAID_WORD[d.paidBy]}`
+      `Edited purchase #${existing.number} — now ${computed.length} line(s), goods value ${formatPKR(totalValue)}, ${PAID_WORD[d.paidBy]}` +
+        (d.noStock ? ", not added to stock (outside sale)" : "")
     );
 
     revalidatePath("/purchases");
@@ -284,7 +290,7 @@ export async function deletePurchase(formData: FormData): Promise<ActionResult> 
     });
     if (!purchase) return { ok: false, error: "Purchase not found" };
 
-    const delta = stockDelta(purchase.items);
+    const delta = stockDelta(purchase.noStock ? [] : purchase.items);
     const short = await findShortProducts(prisma, delta);
     if (short.length > 0) {
       return {

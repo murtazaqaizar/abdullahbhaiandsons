@@ -59,6 +59,7 @@ export default async function EditPurchasePage({
           id: purchase.id,
           // A purchase is received into one location; its lines all carry it.
           locationId: purchase.items[0]?.locationId,
+          noStock: purchase.noStock,
           supplierId: purchase.supplierId ?? "",
           isImport: purchase.isImport,
           paidBy: purchase.onCredit ? "CREDIT" : (purchase.paidFrom ?? "NONE"),
