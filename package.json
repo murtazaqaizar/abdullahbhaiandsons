@@ -18,6 +18,7 @@
     "verify:payment-bills": "tsx scripts/verify-payment-bills.mts",
     "db:wipe": "tsx scripts/wipe-business-data.mts",
     "verify:reports": "tsx scripts/verify-reports.mts",
+    "verify:sales-report": "tsx scripts/verify-sales-report.mts",
     "verify:import": "tsx scripts/verify-product-import.mts",
     "verify:import-write": "tsx scripts/verify-import-write.mts",
     "verify:sheet-file": "tsx scripts/verify-sheet-file.mts",

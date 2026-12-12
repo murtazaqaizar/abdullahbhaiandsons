@@ -3,6 +3,13 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Sales by brand and by party (2026-12-12)
+
+- **Reports → Print → Sales by brand / Sales by party**: pick dates and see each brand's sales,
+  or each customer's — bills, quantity, sales, returns, net sales and share, plus cost, profit
+  and margin for logins that may see costs. Click a brand to see who bought it, or a party to
+  see what brands they bought. Prints on the letterhead.
+
 ## Staff permissions, old bills, stock ledger by brand (2026-12-05)
 
 - **Staff permissions** (Owner): on **Users**, tick which pages each staff login can open —
