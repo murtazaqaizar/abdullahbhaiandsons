@@ -70,6 +70,7 @@ export default async function EditBillPage({
           isOld: invoice.isOld,
           oldBillNo: invoice.oldBillNo ?? undefined,
           recordOnly: invoice.status === "RECORD",
+          discountPct: invoice.discountBps / 100,
         }}
       />
     </div>

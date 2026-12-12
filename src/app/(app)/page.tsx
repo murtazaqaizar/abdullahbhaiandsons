@@ -6,7 +6,7 @@ import { can } from "@/lib/permissions";
 import { getLowStock } from "@/lib/stock";
 import { getAging } from "@/lib/receivables";
 import { getSalesTotals, } from "@/lib/reports";
-import { getLaterPaidByInvoice, sumLines } from "@/lib/receivables";
+import { docTotal, getLaterPaidByInvoice } from "@/lib/receivables";
 import { getAccountBalances } from "@/lib/money-accounts";
 import { formatPKR } from "@/lib/money";
 import { productDetails } from "@/lib/product-label";
@@ -94,7 +94,7 @@ export default async function DashboardPage() {
 
   // Group the working list by day, same treatment as the Billing page.
   const rows = recentBills.map((inv) => {
-    const totalPaisa = sumLines(inv.items);
+    const totalPaisa = docTotal(inv);
     const paid = inv.payments.reduce((s, p) => s + p.amountPaisa, 0) + (laterPaid.get(inv.id) ?? 0);
     const voided = inv.status === "VOIDED";
     return {

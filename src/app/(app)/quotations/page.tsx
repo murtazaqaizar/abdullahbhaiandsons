@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePage } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { formatPKR } from "@/lib/money";
-import { sumLines } from "@/lib/receivables";
+import { docTotal } from "@/lib/receivables";
 import {
   Badge,
   Button,
@@ -124,7 +124,7 @@ export default async function QuotationsPage({
                         )}
                       </td>
                       <td className={`${tdNumClass} font-medium`} data-label="Total">
-                        {formatPKR(sumLines(q.items))}
+                        {formatPKR(docTotal(q))}
                       </td>
                       <td className={`${tdClass} text-right`} data-label="Actions">
                         <RowMenu>

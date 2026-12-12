@@ -7,7 +7,7 @@ import { safeAction } from "@/lib/action-errors";
 import { TX_OPTIONS } from "@/lib/tx";
 import { requireOwnerApi, requirePermApi } from "@/lib/guards";
 import { formatPKR, rupeesToPaisa } from "@/lib/money";
-import { sumLines } from "@/lib/receivables";
+import { docTotal } from "@/lib/receivables";
 import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { requireMoneyAccountId } from "@/lib/money-accounts";
@@ -234,6 +234,7 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
         select: {
           id: true,
           number: true,
+          discountPaisa: true,
           customerId: true,
           status: true,
           items: { select: { qtyMilli: true, ratePaisa: true, isSample: true } },
@@ -248,7 +249,7 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
         if (b.status !== "ACTIVE") return { ok: false, error: `Bill #${b.number} is not an active bill.` };
         // What the bill still owes before any unlinked advance is applied.
         const owing =
-          sumLines(b.items) -
+          docTotal(b) -
           b.payments.reduce((s, p) => s + p.amountPaisa, 0) -
           b.allocations.reduce((s, a) => s + a.amountPaisa, 0);
         if (l.amountPaisa > owing) {

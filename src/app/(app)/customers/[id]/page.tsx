@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getLaterPaidByInvoice, sumLines } from "@/lib/receivables";
+import { docTotal, getLaterPaidByInvoice, sumLines } from "@/lib/receivables";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { docTitle } from "@/lib/doc-title";
@@ -78,7 +78,7 @@ export default async function CustomerStatementPage({
     ...invoices.map((inv) => ({
       date: inv.date,
       kind: `Bill #${inv.number}`,
-      debit: sumLines(inv.items),
+      debit: docTotal(inv),
       credit: inv.payments.reduce((s, p) => s + p.amountPaisa, 0),
     })),
     ...payments.map((p) => ({
@@ -130,7 +130,7 @@ export default async function CustomerStatementPage({
   const laterPaid = await getLaterPaidByInvoice([customer.id]);
   const bills = invoices
     .map((inv) => {
-      const total = sumLines(inv.items);
+      const total = docTotal(inv);
       const atBilling = inv.payments.reduce((s, p) => s + p.amountPaisa, 0);
       const paid = atBilling + (laterPaid.get(inv.id) ?? 0);
       return { id: inv.id, number: inv.number, date: inv.date, total, atBilling, paid, owing: total - paid };

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePage } from "@/lib/guards";
 import { formatPKR } from "@/lib/money";
-import { getLaterPaidByInvoice, sumLines } from "@/lib/receivables";
+import { docTotal, getLaterPaidByInvoice } from "@/lib/receivables";
 import {
   Badge,
   Button,
@@ -88,7 +88,7 @@ export default async function BillingPage({
 
   // Decorate once so the group aggregates and the rows agree.
   const rows = invoices.map((inv) => {
-    const totalPaisa = sumLines(inv.items);
+    const totalPaisa = docTotal(inv);
     const paid = inv.payments.reduce((s, p) => s + p.amountPaisa, 0) + (laterPaid.get(inv.id) ?? 0);
     const voided = inv.status === "VOIDED";
     // A record-only old bill is a copy for reference: it charges nobody.
