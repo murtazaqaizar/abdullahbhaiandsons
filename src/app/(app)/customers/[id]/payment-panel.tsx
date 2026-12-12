@@ -30,11 +30,13 @@ export function LinkedBillRow({
   allocationId,
   billNo,
   amountPaisa,
+  canRemove,
   canReduce,
 }: {
   allocationId: string;
   billNo: number;
   amountPaisa: number;
+  canRemove: boolean;
   canReduce: boolean;
 }) {
   return (
@@ -42,7 +44,9 @@ export function LinkedBillRow({
       allocationId={allocationId}
       label={`Bill #${billNo}`}
       amountPaisa={amountPaisa}
+      canRemove={canRemove}
       canReduce={canReduce}
+      reduceNote="Reducing the payment needs the Reduce payments permission."
       remove={removeBillFromPayment}
     />
   );

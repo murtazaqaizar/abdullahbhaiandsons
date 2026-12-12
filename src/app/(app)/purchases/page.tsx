@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePage } from "@/lib/guards";
+import { can } from "@/lib/permissions";
 import { PRODUCT_UNIT } from "@/lib/products";
 import { formatQtyTotals, lineAmount, unitOf } from "@/lib/qty";
 import { formatPKR } from "@/lib/money";
@@ -28,7 +29,10 @@ export default async function PurchasesPage({
 }: {
   searchParams: Promise<{ group?: string }>;
 }) {
-  await requirePage("purchases");
+  const user = await requirePage("purchases");
+  const canAdd = can(user.access, "purchaseAdd");
+  const canEdit = can(user.access, "purchaseEdit");
+  const canVoid = can(user.access, "purchaseVoid");
 
   const sp = await searchParams;
   const group = sp.group === "sup" ? "sup" : "date";
@@ -73,9 +77,11 @@ export default async function PurchasesPage({
         title="Purchases"
         description="Received stock with cost. Latest cost feeds the profit calculation."
         action={
-          <Link href="/purchases/new">
-            <Button>+ New purchase</Button>
-          </Link>
+          canAdd && (
+            <Link href="/purchases/new">
+              <Button>+ New purchase</Button>
+            </Link>
+          )
         }
       />
 
@@ -187,11 +193,13 @@ export default async function PurchasesPage({
                             <td className={`${tdClass} text-right`} data-label="Actions">
                               <RowMenu>
                                 <Link href={`/purchases/${p.id}`}>View purchase</Link>
-                                <Link href={`/purchases/${p.id}/edit`}>Edit purchase</Link>
-                                <DeleteButton
-                                  action={deletePurchase}
-                                  hidden={{ purchaseId: p.id }}
-                                />
+                                {canEdit && <Link href={`/purchases/${p.id}/edit`}>Edit purchase</Link>}
+                                {canVoid && (
+                                  <DeleteButton
+                                    action={deletePurchase}
+                                    hidden={{ purchaseId: p.id }}
+                                  />
+                                )}
                               </RowMenu>
                             </td>
                           </tr>

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { safeAction } from "@/lib/action-errors";
 import { TX_OPTIONS } from "@/lib/tx";
-import { requireUserApi, requireOwnerApi, requirePermApi } from "@/lib/guards";
+import { requireUserApi, requirePermApi } from "@/lib/guards";
 import { rupeesToPaisa, formatPKR } from "@/lib/money";
 import { dateFromInput } from "@/lib/dates";
 import { getLocationStockMap, getStockAtLocation } from "@/lib/stock";
@@ -171,6 +171,10 @@ export async function createInvoice(input: unknown): Promise<InvoiceResult> {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
     }
     const d = parsed.data;
+    // Which switch this bill needs: an old paper bill, or a new bill.
+    if (!d.isOld && !can(user.access, "billMake")) {
+      return { ok: false, error: "You don't have permission to make new bills. Ask the owner." };
+    }
     const oldProblem = oldBillProblem(d, can(user.access, "oldBills"));
     if (oldProblem) return { ok: false, error: oldProblem };
     if (d.isOld && d.quotationId) return { ok: false, error: "A bill made from a quotation can't be an old bill." };
@@ -312,7 +316,7 @@ const editInvoiceSchema = invoiceSchema.extend({ invoiceId: z.string().min(1) })
 
 export async function editInvoice(input: unknown): Promise<InvoiceResult> {
   return safeAction(async () => {
-    const user = await requirePermApi("billing");
+    const user = await requirePermApi("billEdit");
     const parsed = editInvoiceSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
     const d = parsed.data;
@@ -459,10 +463,14 @@ const voidSchema = z.object({
 
 export async function voidInvoice(formData: FormData): Promise<{ ok: boolean; error?: string }> {
   return safeAction(async () => {
-    const user = await requireOwnerApi(); // only the owner may cancel a bill
+    const user = await requirePermApi("billVoid");
     const parsed = voidSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
     const { invoiceId, reason } = parsed.data;
+    if (!can(user.access, "oldBills")) {
+      const bill = await prisma.invoice.findUnique({ where: { id: invoiceId }, select: { isOld: true } });
+      if (bill?.isOld) return { ok: false, error: "You don't have permission to change old bills. Ask the owner." };
+    }
 
     const invoice = await prisma.invoice.findUnique({
       where: { id: invoiceId },

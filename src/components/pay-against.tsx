@@ -190,13 +190,19 @@ export function LinkedDocRow({
   allocationId,
   label,
   amountPaisa,
+  canRemove,
   canReduce,
+  reduceNote = "Reducing the payment needs Cash & Bank access.",
   remove,
 }: {
   allocationId: string;
   label: string;
   amountPaisa: number;
+  /** May take it off the payment at all; without it the row is only shown. */
+  canRemove: boolean;
   canReduce: boolean;
+  /** Shown when "Reduce" is missing: what it would need. */
+  reduceNote?: string;
   remove: (input: { allocationId: string; mode: "ADVANCE" | "REDUCE" }) => Promise<Result>;
 }) {
   const router = useRouter();
@@ -222,7 +228,7 @@ export function LinkedDocRow({
         <span>{label}</span>
         <span className="flex items-baseline gap-3">
           <span className="font-mono text-ink-muted">{formatPKR(amountPaisa)}</span>
-          {!open && (
+          {canRemove && !open && (
             <button type="button" className="text-[13px] text-ink-muted underline hover:text-bad" onClick={() => setOpen(true)}>
               Remove
             </button>
@@ -247,7 +253,7 @@ export function LinkedDocRow({
               Cancel
             </Button>
           </div>
-          {!canReduce && <p className="mt-1.5 text-ink-muted">Reducing the payment needs Cash &amp; Bank access.</p>}
+          {!canReduce && <p className="mt-1.5 text-ink-muted">{reduceNote}</p>}
           {error && <p className="mt-1.5 text-bad">{error}</p>}
         </div>
       )}

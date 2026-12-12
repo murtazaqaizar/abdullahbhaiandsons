@@ -3,6 +3,20 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Choose what each staff login can do on each page (2026-12-12)
+
+- **Users** now has separate ticks under **Billing**: **Make bills**, **Edit bills** and **Void
+  bills** (plus **Old bills**, as before). Staff who had Billing keep making and editing bills;
+  voiding stays off until the owner ticks it.
+- The same for seven more pages: **Products / Stock**, **Purchases**, **Customer Credit**,
+  **Suppliers**, **Cheques**, **Cash & Bank** and **Expenses**. For example, a person can take
+  customer payments but not add customers, or add expenses but not void them. With only the page
+  ticked, they can look but not change anything.
+- Staff keep everything they could do before. Things only the owner could do can now be given
+  to staff, and start off: **Void bills**, **Delete products**, **Import products** and **Hide
+  customers**. Deleting a customer for good stays with the owner.
+- Staff who can't make bills no longer see **Accept — make bill** on a quotation.
+
 ## Sales by brand and by party (2026-12-12)
 
 - **Reports → Print → Sales by brand / Sales by party**: pick dates and see each brand's sales,

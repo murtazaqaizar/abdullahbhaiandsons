@@ -23,7 +23,7 @@ const expenseSchema = z.object({
 // Record a running expense (spec feature 26) and reduce cash so money stays accurate.
 export async function createExpense(formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
-    await requirePermApi("expenses");
+    await requirePermApi("expenseAdd");
     const parsed = expenseSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
     const d = parsed.data;
@@ -86,7 +86,7 @@ function movementNote(category: string, note: string | null): string {
 // it came from. Like voiding a purchase, it needs the same access as recording one.
 export async function voidExpense(formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
-    const user = await requirePermApi("expenses");
+    const user = await requirePermApi("expenseVoid");
     const id = String(formData.get("expenseId") ?? "");
     const reason = String(formData.get("reason") ?? "").trim();
     if (!id) return { ok: false, error: "Missing expense" };
@@ -152,7 +152,7 @@ const headSchema = z.object({ name: z.string().min(1, "Type a name for the head"
 
 export async function addExpenseHead(formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
-    const user = await requirePermApi("expenses");
+    const user = await requirePermApi("expenseHeads");
     const parsed = headSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
     const name = parsed.data.name.trim();
@@ -180,7 +180,7 @@ export async function addExpenseHead(formData: FormData): Promise<ActionResult> 
 
 export async function removeExpenseHead(formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
-    const user = await requirePermApi("expenses");
+    const user = await requirePermApi("expenseHeads");
     const id = String(formData.get("id") ?? "");
     if (!id) return { ok: false, error: "Which head?" };
 

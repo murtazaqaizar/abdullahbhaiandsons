@@ -79,7 +79,10 @@ export default async function BillingPage({
     prisma.invoice.count({ where }),
   ]);
 
-  const owner = user.role === "OWNER";
+  const canOldBill = can(user.access, "oldBills");
+  const canMake = can(user.access, "billMake");
+  const canEdit = can(user.access, "billEdit");
+  const canVoid = can(user.access, "billVoid");
   // Money paid on the customer's account after billing, applied oldest bill first.
   const laterPaid = await getLaterPaidByInvoice(invoices.map((i) => i.customerId));
 
@@ -115,7 +118,7 @@ export default async function BillingPage({
         description="Every bill is saved here. Search by customer, bill number or old bill number."
         action={
           <div className="flex flex-wrap gap-2.5">
-            {can(user.access, "oldBills") && (
+            {canOldBill && (
               <>
                 <Link href="/billing/import">
                   <Button variant="secondary">Import old bills</Button>
@@ -125,9 +128,11 @@ export default async function BillingPage({
                 </Link>
               </>
             )}
-            <Link href="/billing/new">
-              <Button>+ New bill</Button>
-            </Link>
+            {canMake && (
+              <Link href="/billing/new">
+                <Button>+ New bill</Button>
+              </Link>
+            )}
           </div>
         }
       />
@@ -200,7 +205,10 @@ export default async function BillingPage({
                           </>
                         }
                       >
-                        {g.items.map(({ inv, totalPaisa, owing, voided, record }) => (
+                        {g.items.map(({ inv, totalPaisa, owing, voided, record }) => {
+                          // Changing an old bill takes the Old bills switch as well.
+                          const changeable = !voided && (!inv.isOld || canOldBill);
+                          return (
                           <tr key={inv.id} className={`${rowClass} ${voided ? "opacity-55" : ""}`}>
                             <td className={`${tdClass} font-mono`} data-label="Bill">
                               #{inv.number}
@@ -241,16 +249,13 @@ export default async function BillingPage({
                               <RowMenu>
                                 <Link href={`/billing/${inv.id}/print`}>Print invoice</Link>
                                 <Link href={`/billing/${inv.id}/challan`}>Print challan</Link>
-                                {owner && !voided && (
-                                  <>
-                                    <Link href={`/billing/${inv.id}/edit`}>Edit bill</Link>
-                                    <VoidButton invoiceId={inv.id} number={inv.number} />
-                                  </>
-                                )}
+                                {changeable && canEdit && <Link href={`/billing/${inv.id}/edit`}>Edit bill</Link>}
+                                {changeable && canVoid && <VoidButton invoiceId={inv.id} number={inv.number} />}
                               </RowMenu>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </GroupRow>
                     );
                   })}

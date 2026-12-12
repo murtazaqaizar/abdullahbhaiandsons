@@ -88,6 +88,36 @@ Quotations, Returns, Purchase Orders, Products / Stock, Stock ledger, Transfers,
 Purchases, Customer Credit, Who owes me, Suppliers, Cheques, Cash & Bank, Expenses, Reports —
 and **See cost prices & profit**. Press **Save permissions**.
 
+**Choosing what they can do with bills.** Under **Billing** there are four more ticks:
+
+| Tick | What it lets them do |
+|---|---|
+| **Billing** | Open Billing, see bills, print bills and challans |
+| **Make bills** | Make new bills, and turn a quotation into a bill |
+| **Edit bills** | Change a saved bill |
+| **Void bills** | Cancel a bill; its stock and money are reversed |
+| **Old bills** | Enter and import old paper bills; also needed to change one |
+
+The four work only while **Billing** is ticked. A new staff login starts with Billing, Make
+bills and Edit bills. Every void is recorded in the Activity log with the person's name.
+
+**The same for the other pages.** These pages also have ticks under them. With only the page
+ticked, the person can look but not change anything.
+
+| Page | Ticks under it |
+|---|---|
+| **Products / Stock** | Add and edit products · Change stock · Delete products · Import products |
+| **Purchases** | Add purchases · Edit purchases · Delete purchases |
+| **Customer Credit** | Add and edit customers · Take payments · Reduce payments · Hide customers |
+| **Suppliers** | Add and edit suppliers · Pay suppliers · Delete suppliers |
+| **Cheques** | Add cheques · Mark cleared or bounced |
+| **Cash & Bank** | Drawings and transfers · Adjust balances |
+| **Expenses** | Add expenses · Void expenses · Manage heads |
+
+A new staff login starts with Add and edit products, Change stock, Add and edit customers and
+Take payments. Receiving a purchase order into stock needs **Add purchases**. A customer's
+opening balance and credit limit, and deleting a customer for good, are always owner-only.
+
 - An unticked page disappears from that person's menu, and the system refuses it even if they
   type its address.
 - It takes effect on their next click; they don't need to log out.

@@ -148,7 +148,8 @@ export default async function CustomerStatementPage({
     .filter((b) => b.owing > 0)
     .sort((a, b) => a.date.getTime() - b.date.getTime() || a.number - b.number)
     .map((b) => ({ id: b.id, number: b.number, date: b.date.toLocaleDateString("en-PK"), owingPaisa: b.owing }));
-  const canReduce = can(user.access, "cashBank");
+  const canPay = can(user.access, "customerPay");
+  const canReduce = can(user.access, "customerReverse");
   const oldestOwing = bills.filter((b) => b.owing > 0).at(-1);
   const oldestOwingDays = oldestOwing ? daysSince(oldestOwing.date) : null;
   const totalReceived = paidAtBilling + lumpTotal;
@@ -161,9 +162,11 @@ export default async function CustomerStatementPage({
         description={[customer.phone, periodLabel].filter(Boolean).join(" · ")}
         action={
           <div className="no-print flex flex-wrap gap-2.5">
-            <Link href={`/customers/${customer.id}/edit`}>
-              <Button variant="secondary">Edit customer</Button>
-            </Link>
+            {can(user.access, "customerEdit") && (
+              <Link href={`/customers/${customer.id}/edit`}>
+                <Button variant="secondary">Edit customer</Button>
+              </Link>
+            )}
             <PrintButton label="Print / PDF" />
           </div>
         }
@@ -319,6 +322,7 @@ export default async function CustomerStatementPage({
                                   allocationId={a.id}
                                   billNo={a.invoice.number}
                                   amountPaisa={a.amountPaisa}
+                                  canRemove={canPay}
                                   canReduce={canReduce}
                                 />
                               </li>
@@ -360,7 +364,7 @@ export default async function CustomerStatementPage({
             </div>
           </RailBlock>
 
-          {!customer.isCashCustomer && (
+          {!customer.isCashCustomer && canPay && (
             <RailBlock title="Receive payment">
               <ReceivePayment customerId={customer.id} bills={openBills} />
             </RailBlock>
