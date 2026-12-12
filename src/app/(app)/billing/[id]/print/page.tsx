@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PRODUCT_BRAND } from "@/lib/products";
 import { productDetails } from "@/lib/product-label";
 import { docTitle } from "@/lib/doc-title";
 import { requirePage } from "@/lib/guards";
+import { can } from "@/lib/permissions";
 import { formatPKR } from "@/lib/money";
 import { formatQtyUnit } from "@/lib/qty";
 import { getLaterPaidByInvoice, lineTotal, sumLines } from "@/lib/receivables";
@@ -12,6 +14,7 @@ import { contactLine, dateFieldOf, drawsTextHeader } from "@/lib/letterhead";
 import { PrintSheet } from "@/components/print-sheet";
 import { PrintButton } from "@/components/print-button";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { Panel } from "@/components/ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,14 +27,23 @@ export default async function InvoicePrintPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePage("billing");
+  const user = await requirePage("billing");
+  const canOpenAccount = can(user.access, "customers");
   const { id } = await params;
 
   const settings = await getBusinessSettings();
 
   const invoice = await prisma.invoice.findUnique({
     where: { id },
-    include: { customer: true, items: { include: { product: { include: PRODUCT_BRAND }, color: { select: { name: true } } } }, payments: true },
+    include: { customer: true, items: { include: { product: { include: PRODUCT_BRAND }, color: { select: { name: true } } } },
+      payments: { include: { cheque: { select: { number: true } } } },
+      // Later payments the customer said were for this bill (client request
+      // 2026-12-12: "which bill this payment came against").
+      allocations: {
+        include: { payment: { include: { cheque: { select: { number: true } } } } },
+        orderBy: { payment: { date: "asc" } },
+      },
+    },
   });
   if (!invoice) notFound();
 
@@ -47,6 +59,16 @@ export default async function InvoicePrintPage({
   // A record-only old bill charges nobody, so it shows no balance.
   const record = invoice.status === "RECORD";
   const owing = record ? 0 : total - paid - paidLater;
+
+  // Payments received against this bill, for the panel under the sheet. Every
+  // payment counts here (this app has no payment reversal), the same rule as the
+  // balance above. What "Paid later" holds beyond these came from an advance or
+  // a return on the account, which settles the oldest bills first.
+  const linkedPaid = invoice.status === "ACTIVE" ? invoice.allocations.reduce((s, a) => s + a.amountPaisa, 0) : 0;
+  const fromAccount = Math.max(0, paidLater - linkedPaid);
+  const method = (m: string) => m.charAt(0) + m.slice(1).toLowerCase().replace(/_/g, " ");
+  // The server runs in UTC; show Pakistan dates.
+  const shortDate = (d: Date) => d.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" });
 
   const waText = `Assalam-o-Alaikum ${invoice.customer.name}, here is your invoice #${invoice.number} from ${settings.name} for ${formatPKR(total)}${
     owing > 0 ? ` (balance ${formatPKR(owing)})` : ""
@@ -210,6 +232,85 @@ export default async function InvoicePrintPage({
           Thank you for your business.
         </p>
       </PrintSheet>
+
+      {/* Voided and record-only bills charge nobody, so nothing is owed on them. */}
+      {invoice.status === "ACTIVE" && (
+        <div id="payments" className="no-print mt-6">
+          <Panel>
+            <div className="px-4 py-4 md:px-6">
+              <h2 className="text-sm font-semibold text-ink">Payments received against this bill</h2>
+              <p className="mt-0.5 text-[13px] text-ink-muted">
+                Shown here only — the printed bill shows the totals.
+                {canOpenAccount && (
+                  <>
+                    {" "}
+                    <Link href={`/customers/${invoice.customerId}`} className="text-accent hover:underline">
+                      {invoice.customer.name}&rsquo;s account
+                    </Link>{" "}
+                    has every payment.
+                  </>
+                )}
+              </p>
+              {invoice.payments.length === 0 && invoice.allocations.length === 0 && fromAccount === 0 ? (
+                <p className="mt-3 text-[15px] text-ink-muted">Nothing received against this bill yet.</p>
+              ) : (
+                <table className="mt-3 w-full text-[14px]">
+                  <thead>
+                    <tr className="text-left text-[12px] text-ink-muted">
+                      <th className="py-1 pr-3 font-medium">Date</th>
+                      <th className="py-1 pr-3 font-medium">How</th>
+                      <th className="py-1 pr-3 font-medium">Details</th>
+                      <th className="py-1 text-right font-medium">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {invoice.payments.map((p) => (
+                      <tr key={p.id}>
+                        <td className="py-1.5 pr-3 whitespace-nowrap">{shortDate(invoice.date)}</td>
+                        <td className="py-1.5 pr-3">{method(p.method)}</td>
+                        <td className="py-1.5 pr-3">
+                          Paid when the bill was made
+                          {p.cheque && ` · cheque ${p.cheque.number}`}
+                        </td>
+                        <td className="py-1.5 text-right font-mono">{formatPKR(p.amountPaisa)}</td>
+                      </tr>
+                    ))}
+                    {invoice.allocations.map((a) => (
+                      <tr key={a.id}>
+                        <td className="py-1.5 pr-3 whitespace-nowrap">{shortDate(a.payment.date)}</td>
+                        <td className="py-1.5 pr-3">{method(a.payment.method)}</td>
+                        <td className="py-1.5 pr-3">
+                          Payment received for this bill
+                          {a.payment.amountPaisa !== a.amountPaisa && ` (part of ${formatPKR(a.payment.amountPaisa)})`}
+                          {a.payment.cheque && ` · cheque ${a.payment.cheque.number}`}
+                          {a.payment.note && a.payment.note !== "Payment received" && ` · ${a.payment.note}`}
+                        </td>
+                        <td className="py-1.5 text-right font-mono">{formatPKR(a.amountPaisa)}</td>
+                      </tr>
+                    ))}
+                    {fromAccount > 0 && (
+                      <tr>
+                        <td className="py-1.5 pr-3 text-ink-muted">—</td>
+                        <td className="py-1.5 pr-3 text-ink-muted">Account</td>
+                        <td className="py-1.5 pr-3">From an advance or return on the account (settles the oldest bills first)</td>
+                        <td className="py-1.5 text-right font-mono">{formatPKR(fromAccount)}</td>
+                      </tr>
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr className="font-semibold">
+                      <td colSpan={3} className="pt-2">
+                        {owing > 0 ? "Still owing" : "Fully paid"}
+                      </td>
+                      <td className="pt-2 text-right font-mono">{owing > 0 ? formatPKR(owing) : formatPKR(paid + paidLater)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              )}
+            </div>
+          </Panel>
+        </div>
+      )}
     </div>
   );
 }
