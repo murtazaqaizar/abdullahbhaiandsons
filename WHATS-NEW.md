@@ -3,6 +3,13 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Security update of the web framework (2026-12-28)
+
+- Next.js, the framework the software is built on, moved from 16.2.10 to 16.5.3, which includes
+  the security fixes released in between. No page or button changes.
+- The new version also fixes the cause of the stuck **Saving…** button, so the workaround
+  described below is no longer needed and was removed.
+
 ## Saves no longer get stuck on "Saving…" (2026-12-28)
 
 - Fixed: after a save, the button often stayed on **Saving…** and the page kept its old content,
