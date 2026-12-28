@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
+import { RedrawNudge } from "@/components/redraw-nudge";
 import "./globals.css";
 
 // IBM Plex Sans (SIL OFL) — humanist, holds up at 13px in a table. See design/DESIGN.md.
@@ -33,7 +34,10 @@ export default function RootLayout({
       lang="en"
       className={`${plexSans.variable} ${plexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <RedrawNudge />
+      </body>
     </html>
   );
 }

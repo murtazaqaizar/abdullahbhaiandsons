@@ -3,6 +3,11 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Saves no longer get stuck on "Saving…" (2026-12-28)
+
+- Fixed: after a save, the button often stayed on **Saving…** and the page kept its old content,
+  although the save had worked. It affected payments, settings, expenses and other forms.
+
 ## Line amounts and a discount on the bill (2026-12-12)
 
 - The bill form now shows each line's **Amount** (Qty × Rate) as you type.
