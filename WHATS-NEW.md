@@ -3,6 +3,22 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Safer sign-in, stock and cash, and a more accurate profit (2026-12-29)
+
+- **Wrong passwords.** After 5 wrong tries a login is paused for 15 minutes. Sign-ins and wrong tries
+  show in the **Activity log**. New passwords need 8 characters.
+- **Changing a password signs out** every phone and computer that used the old one. Everyone also has
+  to sign in once after this update.
+- **The last piece can't be sold twice.** If two people save at the same moment, the second is told
+  the stock is short. The same goes for transfers, editing bills, and voiding bills and deleting purchases.
+- **Cash & Bank:** withdrawals, transfers and balance adjustments now show in the Activity log with
+  who made them.
+- **Purchases, Returns and Expenses** have next and previous pages, and the expense total counts
+  every expense.
+- **Profit** now takes off samples given from the Products page and stock that was broken, lost or
+  counted short. Past months change if they had such entries.
+- **Returns take back the cost at the time of sale**, not today's cost. This applies to new returns.
+
 ## Line amounts and a discount on the bill (2026-12-12)
 
 - The bill form now shows each line's **Amount** (Qty × Rate) as you type.

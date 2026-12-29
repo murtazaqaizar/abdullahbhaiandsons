@@ -63,8 +63,19 @@ Then deploy. (Code that expects a new column, deployed before its migration, err
 page that reads it.) Each client has its own database — run this once per database.
 
 ## Backups (spec feature 32)
-Supabase includes automated daily backups on paid plans; on the free plan enable **Point-in-Time
-Recovery** / manual backups in the Supabase dashboard → Database → Backups. Confirm a backup exists.
+Supabase makes daily backups only on its **paid** plans; on the **free** plan there are none, so take
+them yourself with `npm run db:backup`. It only reads the database in `.env` and writes a `.sql` and a
+`.json` file to `../backups`. Do it weekly and before every migration, keep a copy off this computer,
+and never commit the files: they hold customer data. A restore needs both.
+
+To restore, make a new, empty database, then:
+
+```bash
+RESTORE_DATABASE_URL=<its address> npm run db:restore -- ../backups/<file>.sql
+```
+
+Don't build it with `npx prisma migrate deploy`: on an empty database that runs `10_…` before `1_…` and fails.
+Backup files made before 18 December 2026 have their lists in an older format and need converting first.
 
 ## Notes
 - `vercel.json` pins functions to **sin1** (Singapore), next to the Supabase database (ap-southeast-1).

@@ -180,6 +180,7 @@ export async function GET(
         ["Gross profit", rs(statement.grossPaisa)],
         ["Operating expenses", rs(-statement.expensesPaisa)],
         ["Free samples (marketing)", rs(-statement.samplesCostPaisa)],
+        ["Stock losses and corrections", rs(-statement.stockLossPaisa || 0)],
         ["Net profit", rs(statement.netPaisa)],
         [],
         ["Profit per product"],

@@ -15,14 +15,17 @@ import {
   thClass,
   thNumClass,
 } from "@/components/ui";
+import { Pagination } from "@/components/list-controls";
 import { ExpenseForm } from "./expense-form";
 import { getExpenseHeads } from "@/lib/expense-heads";
 import { VoidExpense } from "./void-expense";
 
+const PAGE_SIZE = 100;
+
 export default async function ExpensesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ group?: string }>;
+  searchParams: Promise<{ group?: string; page?: string }>;
 }) {
   const user = await requirePage("expenses");
   const canAdd = can(user.access, "expenseAdd");
@@ -37,15 +40,22 @@ export default async function ExpensesPage({
     prisma.moneyAccount.findMany({ orderBy: [{ kind: "asc" }, { createdAt: "asc" }] }),
   ]);
 
+  // The totals cover every expense, not just the page being looked at.
+  const [count, all] = await Promise.all([
+    prisma.expense.count(),
+    prisma.expense.aggregate({ where: { voidedAt: null }, _sum: { amountPaisa: true } }),
+  ]);
+  const total = all._sum.amountPaisa ?? 0;
+  const page = Math.min(Math.max(1, parseInt(sp.page ?? "1", 10) || 1), Math.max(1, Math.ceil(count / PAGE_SIZE)));
   const expenses = await prisma.expense.findMany({
     orderBy:
-      group === "cat" ? [{ category: "asc" }, { date: "desc" }] : { date: "desc" },
-    take: 100,
+      group === "cat" ? [{ category: "asc" }, { date: "desc" }, { id: "desc" }] : [{ date: "desc" }, { id: "desc" }],
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
     include: { paidFrom: true },
   });
   // Voided expenses stay listed (struck through) but never count.
   const live = (e: (typeof expenses)[number]) => (e.voidedAt ? 0 : e.amountPaisa);
-  const total = expenses.reduce((s, e) => s + live(e), 0);
 
   const rows = expenses.map((e) => ({
     e,
@@ -121,7 +131,8 @@ export default async function ExpensesPage({
                       aggregateSpan={4}
                       aggregate={
                         <>
-                          {g.items.length} item{g.items.length > 1 ? "s" : ""} ·{" "}
+                          {g.items.length} item{g.items.length > 1 ? "s" : ""}
+                          {count > PAGE_SIZE ? " on this page" : ""} ·{" "}
                           {formatPKR(sum)}
                         </>
                       }
@@ -168,7 +179,7 @@ export default async function ExpensesPage({
                     className="border-t border-line-strong bg-surface-alt px-4 py-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted"
                     colSpan={3}
                   >
-                    Total (last {expenses.length}, voided not counted)
+                    All expenses (voided not counted)
                   </td>
                   <td className="border-t border-line-strong bg-surface-alt px-4 py-3 text-right font-mono font-semibold text-ink">
                     {formatPKR(total)}
@@ -180,6 +191,14 @@ export default async function ExpensesPage({
           </div>
         </Panel>
       )}
+
+      <Pagination
+        basePath="/expenses"
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={count}
+        params={{ group: group === "cat" ? group : undefined }}
+      />
     </div>
   );
 }

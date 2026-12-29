@@ -22,12 +22,15 @@ import {
   thNumClass,
 } from "@/components/ui";
 import { DeleteButton } from "@/components/delete-button";
+import { Pagination } from "@/components/list-controls";
 import { deletePurchase } from "./actions";
+
+const PAGE_SIZE = 50;
 
 export default async function PurchasesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ group?: string }>;
+  searchParams: Promise<{ group?: string; page?: string }>;
 }) {
   const user = await requirePage("purchases");
   const canAdd = can(user.access, "purchaseAdd");
@@ -37,13 +40,16 @@ export default async function PurchasesPage({
   const sp = await searchParams;
   const group = sp.group === "sup" ? "sup" : "date";
 
+  const total = await prisma.purchase.count();
+  const page = Math.min(Math.max(1, parseInt(sp.page ?? "1", 10) || 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
   const purchases = await prisma.purchase.findMany({
     // Clustered by the grouping key so a supplier cannot appear twice.
     orderBy:
       group === "sup"
         ? [{ supplier: { name: "asc" } }, { number: "desc" }]
         : { number: "desc" },
-    take: 50,
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
     // Product names are pulled so each row can say what's actually in it —
     // two purchases from the same supplier on the same day look identical
     // otherwise.
@@ -126,7 +132,8 @@ export default async function PurchasesPage({
                       aggregateSpan={4}
                       aggregate={
                         <>
-                          {g.items.length} purchase{g.items.length > 1 ? "s" : ""} ·{" "}
+                          {g.items.length} purchase{g.items.length > 1 ? "s" : ""}
+                          {total > PAGE_SIZE ? " on this page" : ""} ·{" "}
                           {formatPKR(sum)}
                         </>
                       }
@@ -213,6 +220,14 @@ export default async function PurchasesPage({
           </div>
         </Panel>
       )}
+
+      <Pagination
+        basePath="/purchases"
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        params={{ group: group === "sup" ? group : undefined }}
+      />
     </div>
   );
 }

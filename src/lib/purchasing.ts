@@ -254,16 +254,15 @@ export async function findShortProducts(
   const ids = productIdsOf(deltaByProduct);
   if (ids.length === 0) return [];
 
-  const [grouped, products, colors, locations] = await Promise.all([
-    tx.stockMovement.groupBy({
-      by: ["productId", "colorId", "locationId"],
-      _sum: { qtyMilli: true },
-      where: { productId: { in: ids } },
-    }),
-    tx.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }),
-    tx.color.findMany({ select: { id: true, name: true } }),
-    tx.location.findMany({ select: { id: true, name: true } }),
-  ]);
+  // One after the other: a transaction has a single connection.
+  const grouped = await tx.stockMovement.groupBy({
+    by: ["productId", "colorId", "locationId"],
+    _sum: { qtyMilli: true },
+    where: { productId: { in: ids } },
+  });
+  const products = await tx.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  const colors = await tx.color.findMany({ select: { id: true, name: true } });
+  const locations = await tx.location.findMany({ select: { id: true, name: true } });
 
   const stock = new Map(grouped.map((g) => [locStockKey(g.productId, g.colorId, g.locationId), g._sum.qtyMilli ?? 0]));
   const names = new Map(products.map((p) => [p.id, p.name]));
@@ -280,4 +279,11 @@ export async function findShortProducts(
     }
   }
   return short;
+}
+
+// Taking this much back out would leave less than nothing: the message, or null.
+export async function soldAlreadyError(tx: Tx, delta: Map<string, number>): Promise<string | null> {
+  const short = await findShortProducts(tx, delta);
+  if (short.length === 0) return null;
+  return `Those pieces are already sold, so stock would go negative for: ${short.join(", ")}. Void the bills or adjust stock first.`;
 }

@@ -10,13 +10,14 @@ import { formatPKR, rupeesToPaisa } from "@/lib/money";
 import {
   allocateLandedCost,
   applyPurchaseEffects,
-  findShortProducts,
   productIdsOf,
   recomputeLatestCosts,
   reversePurchaseEffects,
+  soldAlreadyError,
   stockDelta,
 } from "@/lib/purchasing";
 import { SHOP_LOCATION_ID } from "@/lib/locations";
+import { lockProducts } from "@/lib/stock-lock";
 import { audit } from "@/lib/audit";
 import { poLabel } from "@/lib/purchase-orders";
 import { PRODUCT_INCLUDE } from "@/lib/products";
@@ -225,15 +226,19 @@ export async function updatePurchase(input: unknown): Promise<ActionResult> {
     // Old lines come out of where they were received; new lines go into `location`.
     // A no-stock purchase (before or after) has no stock on that side.
     const delta = stockDelta(existing.noStock ? [] : existing.items, d.noStock ? [] : computed, location.id);
-    const short = await findShortProducts(prisma, delta);
-    if (short.length > 0) {
-      return {
-        ok: false,
-        error: `Those pieces are already sold, so stock would go negative for: ${short.join(", ")}. Void the bills or adjust stock first.`,
-      };
-    }
 
-    await prisma.$transaction(async (tx) => {
+    const refused = await prisma.$transaction(async (tx) => {
+      // Checked with the products held, so a sale can't slip in before the save.
+      await lockProducts(tx, [...existing.items, ...computed].map((l) => l.productId));
+      // Every edit writes new lines, so different ids mean someone else just saved it.
+      const now = await tx.purchase.findUnique({ where: { id: existing.id }, select: { items: { select: { id: true } } } });
+      const ids = (items: { id: string }[]) => items.map((it) => it.id).sort().join();
+      if (!now || ids(now.items) !== ids(existing.items)) {
+        return "Someone else just changed this purchase. Refresh the page and try again.";
+      }
+      const sold = await soldAlreadyError(tx, delta);
+      if (sold) return sold;
+
       await reversePurchaseEffects(tx, existing);
 
       const purchase = await tx.purchase.update({
@@ -255,7 +260,9 @@ export async function updatePurchase(input: unknown): Promise<ActionResult> {
 
       // Both the products that left the purchase and the ones now on it.
       await recomputeLatestCosts(tx, productIdsOf(delta));
+      return null;
     }, TX_OPTIONS);
+    if (refused) return { ok: false, error: refused };
 
     await audit(
       { id: user.id, username: user.username },
@@ -290,22 +297,27 @@ export async function deletePurchase(formData: FormData): Promise<ActionResult> 
     });
     if (!purchase) return { ok: false, error: "Purchase not found" };
 
-    const delta = stockDelta(purchase.noStock ? [] : purchase.items);
-    const short = await findShortProducts(prisma, delta);
-    if (short.length > 0) {
-      return {
-        ok: false,
-        error: `Those pieces are already sold, so stock would go negative for: ${short.join(", ")}. Void the bills or adjust stock first.`,
-      };
-    }
+    const blocked = await prisma.$transaction(async (tx) => {
+      // Checked with the products held, so neither a sale nor an edit of the same
+      // purchase can slip in before the delete.
+      await lockProducts(tx, purchase.items.map((it) => it.productId));
+      const now = await tx.purchase.findUnique({ where: { id: purchaseId }, select: { items: { select: { id: true } } } });
+      const ids = (items: { id: string }[]) => items.map((it) => it.id).sort().join();
+      if (!now || ids(now.items) !== ids(purchase.items)) {
+        return "Someone else just changed this purchase. Refresh the page and try again.";
+      }
+      const delta = stockDelta(purchase.noStock ? [] : purchase.items);
+      const sold = await soldAlreadyError(tx, delta);
+      if (sold) return sold;
 
-    await prisma.$transaction(async (tx) => {
       await reversePurchaseEffects(tx, purchase);
       // A purchase made by receiving an order puts that order back to Open.
       await tx.purchaseOrder.updateMany({ where: { purchaseId }, data: { status: "OPEN", closedAt: null } });
       await tx.purchase.delete({ where: { id: purchaseId } });
       await recomputeLatestCosts(tx, productIdsOf(delta));
+      return null;
     }, TX_OPTIONS);
+    if (blocked) return { ok: false, error: blocked };
 
     await audit(
       { id: user.id, username: user.username },
