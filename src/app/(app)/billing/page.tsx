@@ -21,6 +21,7 @@ import {
 } from "@/components/ui";
 import { SearchBar, Pagination } from "@/components/list-controls";
 import { VoidButton } from "./void-button";
+import { outsideCostTotal } from "@/lib/outside-cost";
 import type { Prisma } from "@/generated/prisma/client";
 import { can } from "@/lib/permissions";
 
@@ -250,7 +251,7 @@ export default async function BillingPage({
                                 <Link href={`/billing/${inv.id}/print`}>Print invoice</Link>
                                 <Link href={`/billing/${inv.id}/challan`}>Print challan</Link>
                                 {changeable && canEdit && <Link href={`/billing/${inv.id}/edit`}>Edit bill</Link>}
-                                {changeable && canVoid && <VoidButton invoiceId={inv.id} number={inv.number} />}
+                                {changeable && canVoid && <VoidButton invoiceId={inv.id} number={inv.number} outsidePaidPaisa={outsideCostTotal(inv.items)} />}
                               </RowMenu>
                             </td>
                           </tr>

@@ -26,6 +26,8 @@ export type SaleLine = {
   ratePaisa: number; // per one unit
   unitCostPaisa: number; // per one unit
   isSample: boolean;
+  // Custom lines only: the account that paid for the goods (see outside-cost.ts).
+  costPaidFromId?: string | null;
 };
 
 type StockLine = SaleLine & { productId: string };

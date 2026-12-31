@@ -18,6 +18,16 @@ export async function getAccountBalances(): Promise<
   }));
 }
 
+/** An account as the pick lists show it: Cash first, then banks, oldest first. */
+export type AccountOption = { id: string; name: string; kind: "CASH" | "BANK" };
+
+export async function getAccountOptions(): Promise<AccountOption[]> {
+  return prisma.moneyAccount.findMany({
+    orderBy: [{ kind: "asc" }, { createdAt: "asc" }],
+    select: { id: true, name: true, kind: true },
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Every payment, refund, purchase or cheque that moves money must land in Cash
 // in Hand or the Bank. These used to skip the movement quietly when the account

@@ -7,6 +7,7 @@ import { PRODUCT_INCLUDE, listUnits } from "@/lib/products";
 import { fromMilli } from "@/lib/qty";
 import { dateInputValue, todayInputValue } from "@/lib/dates";
 import { locationChoice } from "@/lib/stock";
+import { getAccountOptions } from "@/lib/money-accounts";
 import { PageHeader } from "@/components/ui";
 import { BillingBuilder } from "../../new/billing-builder";
 
@@ -47,6 +48,7 @@ export default async function EditBillPage({
         today={todayInputValue()}
         {...await locationChoice(products.map((p) => p.id))}
         canOldBill={canOldBill}
+        accounts={await getAccountOptions()}
         edit={{
           invoiceId: invoice.id,
           number: invoice.number,
@@ -64,6 +66,7 @@ export default async function EditBillPage({
             // Cost goes to the browser only for custom lines (typed in by the
             // user). A stock line's cost is the owner's, and staff open this page.
             costRs: it.productId ? 0 : it.unitCostPaisa / 100,
+            costPaidFromId: it.costPaidFromId,
             isSample: it.isSample,
           })),
           payments: invoice.payments.map((p) => ({ method: p.method as "CASH" | "CHEQUE" | "ONLINE", amountRs: p.amountPaisa / 100 })),
