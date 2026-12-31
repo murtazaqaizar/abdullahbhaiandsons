@@ -3,6 +3,14 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## See and remove the entries behind samples and stock corrections (2026-12-31)
+
+- **Reports**: **See entries** next to **Free samples** and **Stock corrections** lists every entry
+  behind the amount: date, item, quantity, cost, and which login made it.
+- When an entry was a mistake and another entry undid it, the owner can tick **both** and **remove
+  them**, with a reason. Only entries that cancel each other out can go, so stock never changes. The
+  Activity log keeps a full record.
+
 ## Safer sign-in, stock and cash, and a more accurate profit (2026-12-29)
 
 - **Wrong passwords.** After 5 wrong tries a login is paused for 15 minutes. Sign-ins and wrong tries

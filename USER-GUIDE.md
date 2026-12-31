@@ -613,6 +613,14 @@ Sales                        (everything you billed)
 ```
 Owner drawings are **excluded** — taking money out is not a business loss.
 
+### See or remove the entries behind samples and corrections
+Tap **See entries** next to **Free samples** or **Stock losses & corrections**. You see each entry
+made on the Products page (they have no bill or voucher) and each sample given on a bill.
+
+If an entry was a mistake and a second entry was made to undo it, the **owner** can tick **both**,
+type a reason and tap **Remove for good**. Only entries that cancel each other out have a tick box,
+so your stock never changes. To take out a sample that is on a bill, edit or void the bill.
+
 ### Profit per product
 A table showing, for every product sold in that period: pieces sold, revenue, cost, and
 **profit** (green = making money, red = losing money). Sorted best-first, so you can see at a
