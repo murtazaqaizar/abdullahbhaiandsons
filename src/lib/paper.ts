@@ -24,6 +24,13 @@ export const A5_SCALE = PAPER.A5.widthMm / PAPER.A4.widthMm;
  */
 export const A5_ROOT_FONT_PT = 13.5;
 
+/**
+ * Text sizes written in px inside printed documents (Tailwind `text-[11px]`).
+ * A5 shrinks by changing the root font size, which px ignores, so PaperSelect
+ * restates these in rem. Add a size here when a printed document uses a new one.
+ */
+export const FIXED_TEXT_PX = [11, 12, 13, 14, 15];
+
 export function parsePaper(value: string | null | undefined): PaperSize {
   return value === "A5" ? "A5" : "A4";
 }

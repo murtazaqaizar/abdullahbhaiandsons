@@ -82,9 +82,17 @@ export default async function SalesReportPage({
   const th = "border border-black/40 px-1.5 py-1 font-semibold";
   const td = "border border-black/40 px-1.5 py-1 align-middle";
   const num = `${td} text-right font-mono whitespace-nowrap`;
-  // Money cells drop the "Rs" (the headers carry it) so ten columns fit on A4.
+  // Money cells drop the "Rs" (the headers carry it), and `print-compact` in
+  // globals.css narrows the rest, so ten columns fit on A4 and A5.
   const rs = (paisa: number) => formatPKR(paisa).replace(/^Rs /, "");
   const qtyCell = `${td} text-right font-mono`;
+  // On A5 the year goes on its own line (PaperSelect), to save width.
+  const dayCell = (d: Date) => (
+    <>
+      {day(d).slice(0, -4)}
+      <span className="print-year">{day(d).slice(-4)}</span>
+    </>
+  );
   // One line per unit ("99 pcs" over "14.5 m"): units never add across.
   const qtyLines = (qty: { qtyMilli: number; unit: string }[]) =>
     qty.length
@@ -186,7 +194,7 @@ export default async function SalesReportPage({
           </div>
 
           <div className="mt-3 overflow-x-auto">
-          <table className="w-full border-collapse text-[11px]">
+          <table className="print-compact w-full border-collapse text-[11px]">
             <thead>
               <tr className="text-left">
                 {byBill ? (
@@ -230,7 +238,7 @@ export default async function SalesReportPage({
                         )}
                         {r.date && r.date < from && <span className="text-ink-muted"> *</span>}
                       </td>
-                      <td className={`${td} whitespace-nowrap`}>{r.date ? day(r.date) : "—"}</td>
+                      <td className={`${td} whitespace-nowrap`}>{r.date ? dayCell(r.date) : "—"}</td>
                       <td className={td}>
                         <Link
                           href={link({ by: "bill", customer: r.partyId ?? undefined, brand: brand || undefined })}

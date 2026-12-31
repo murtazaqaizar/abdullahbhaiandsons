@@ -193,8 +193,8 @@ export default async function InvoicePrintPage({
           </tbody>
         </table>
 
-        {/* Total */}
-        <div className="mt-4 flex justify-end">
+        {/* Total: moves to the next sheet whole, never split across two. */}
+        <div className="mt-4 flex break-inside-avoid justify-end">
           <div className="w-64 space-y-1 text-sm">
             {invoice.discountPaisa > 0 && (
               <>
@@ -242,7 +242,7 @@ export default async function InvoicePrintPage({
         {invoice.notes && (
           <p className="mt-6 text-xs text-ink-muted">Note: {invoice.notes}</p>
         )}
-        <p className="mt-8 text-center text-xs text-ink-faint">
+        <p className="mt-8 text-center text-xs text-ink-faint print:mt-2">
           Thank you for your business.
         </p>
       </PrintSheet>

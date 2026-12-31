@@ -10,7 +10,7 @@
 // win when A5 is picked.
 
 import { useSyncExternalStore } from "react";
-import { A5_ROOT_FONT_PT, A5_SCALE, PAPER_SIZES, parsePaper, type PaperSize } from "@/lib/paper";
+import { A5_ROOT_FONT_PT, A5_SCALE, FIXED_TEXT_PX, PAPER_SIZES, parsePaper, type PaperSize } from "@/lib/paper";
 
 const KEY = "print-paper";
 const CHANGED = "print-paper-changed";
@@ -68,6 +68,14 @@ export function PaperSelect({
                of CSS zoom: Safari ignores zoom on rem units, leaving tables and
                totals oversized while margins shrink. */
             html, body { font-size: ${(A5_ROOT_FONT_PT * k).toFixed(2)}pt !important; }
+            ${FIXED_TEXT_PX.map((px) => `.print-sheet [class~="text-[${px}px]"] { font-size: ${px / 16}rem; }`).join("\n            ")}
+            /* A5 text is raised before the shrink, so item rows give a little back. */
+            .print-sheet td.py-2 { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+            /* The sales report's ten columns need a little more squeezing here:
+               smaller text, and the date on two lines. */
+            .print-sheet table.print-compact { font-size: 0.6rem; }
+            .print-sheet table.print-compact :is(th, td) { font-size: inherit; }
+            .print-sheet table.print-compact .print-year { display: block; }
             /* Shrink letterhead padding only on browsers that honour @page size.
                iOS Safari still prints an A4/Letter sheet, so keeping A4 padding
                there keeps the text clear of the letterhead header. */

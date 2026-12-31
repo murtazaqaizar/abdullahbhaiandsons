@@ -3,6 +3,13 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Cleaner A5 printing, and the full sales report (2027-01-01)
+
+- **Sales report**: every column now prints on A4 and A5. Before, the bill by bill report lost
+  **Margin** on A4, and Net sales, Cost, Profit and Margin on A5.
+- **Customer statement, stock ledger and other lists**: text now shrinks properly on A5.
+- **Bills**: an amount stays on one line, and the totals stay together on one page.
+
 ## Pay for an outside item from Cash or Bank on the bill (2027-01-01)
 
 - On a **Custom item**, tick **I paid for this item now** and choose Cash or a bank account. Your cost
