@@ -63,11 +63,14 @@ export async function setChequeStatus(formData: FormData): Promise<ActionResult>
     if (!cheque) return { ok: false, error: "Cheque not found" };
     if (cheque.status !== "PENDING") return { ok: false, error: "Cheque is not pending" };
 
-    await prisma.$transaction(async (tx) => {
-      await tx.cheque.update({
-        where: { id: chequeId },
+    const changed = await prisma.$transaction(async (tx) => {
+      // Only while it is still pending: two people clearing it at once, or a bill
+      // edit removing it, must not move the money twice.
+      const { count } = await tx.cheque.updateMany({
+        where: { id: chequeId, status: "PENDING" },
         data: { status, clearedAt: status === "CLEARED" ? new Date() : null },
       });
+      if (count !== 1) return false;
       if (status === "CLEARED") {
         // Cash the cheque into hand, or deposit it to the bank — the owner chooses.
         await tx.moneyMovement.create({
@@ -79,7 +82,9 @@ export async function setChequeStatus(formData: FormData): Promise<ActionResult>
           },
         });
       }
+      return true;
     }, TX_OPTIONS);
+    if (!changed) return { ok: false, error: "Someone else just changed this cheque. Refresh the page." };
     revalidatePath("/cheques");
     revalidatePath("/cash-bank");
     return { ok: true };

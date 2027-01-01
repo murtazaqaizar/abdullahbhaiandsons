@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { dateInputValue, todayInputValue } from "@/lib/dates";
 import { fromMilli, lineAmount, unitOf, unitShort } from "@/lib/qty";
 import { requirePermApi, ForbiddenError } from "@/lib/guards";
-import { docTotal, getAging, getCustomerLedgers, getLaterPaidByInvoice } from "@/lib/receivables";
+import { docTotal, getAging, getCustomerLedgers, getLaterPaidByInvoice, sumPaid, PAYMENTS_WITH_CHEQUE } from "@/lib/receivables";
 import { getColorStockMap, getLocationStockMap, getStockMap } from "@/lib/stock";
 import { locStockKey } from "@/lib/locations";
 import { COLOR_FIELDS, PRODUCT_BRAND, listLocations } from "@/lib/products";
@@ -140,13 +140,13 @@ export async function GET(
     case "invoices": {
       const invoices = await prisma.invoice.findMany({
         orderBy: { date: "desc" },
-        include: { customer: true, items: true, payments: true },
+        include: { customer: true, items: true, payments: PAYMENTS_WITH_CHEQUE },
       });
       const laterPaid = await getLaterPaidByInvoice();
       rows = [["Bill #", "Old bill #", "Date", "Customer", "Status", "Total (Rs)", "Paid (Rs)", "Owing (Rs)"]];
       for (const i of invoices) {
         const total = docTotal(i);
-        const paid = i.payments.reduce((s, p) => s + p.amountPaisa, 0) + (laterPaid.get(i.id) ?? 0);
+        const paid = sumPaid(i.payments) + (laterPaid.get(i.id) ?? 0);
         rows.push([
           i.number, i.oldBillNo ?? "", dateInputValue(i.date), i.customer.name, i.status,
           rs(total), rs(paid), rs(i.status !== "ACTIVE" ? 0 : total - paid), // VOIDED and RECORD charge nobody

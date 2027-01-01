@@ -9,6 +9,7 @@
 // bill must cost the same as a two-line one.
 
 import { accountIdOrThrow } from "@/lib/money-accounts";
+import { returnsBlockingVoid } from "@/lib/returns";
 import type { Prisma } from "@/generated/prisma/client";
 import type { PaymentMethod } from "@/generated/prisma/enums";
 
@@ -191,16 +192,22 @@ export async function reverseInvoiceMoney(
   if (chequeIds.length > 0) {
     if (opts.chequeAction === "delete") {
       // Drop the link first — the payment rows may outlive this call.
+      // (editInvoice refuses bills whose cheque already cleared or bounced, see
+      // editBlocker, so every cheque here is still PENDING.)
       await tx.invoicePayment.updateMany({
         where: { id: { in: payments.filter((p) => p.chequeId).map((p) => p.id) } },
         data: { chequeId: null },
       });
       await tx.cheque.deleteMany({ where: { id: { in: chequeIds } } });
     } else {
+      // A PENDING cheque is handed back and never presented: mark it BOUNCED so
+      // the register shows it failed. A CLEARED cheque is different: the money
+      // really reached us, so it stays CLEARED and is refunded.
       await tx.cheque.updateMany({
-        where: { id: { in: chequeIds } },
+        where: { id: { in: chequeIds }, status: "PENDING" },
         data: { status: "BOUNCED", clearedAt: null },
       });
+      await refundClearedCheques(tx, chequeIds, opts.note);
     }
   }
 
@@ -220,6 +227,70 @@ export async function reverseInvoiceMoney(
       ...(opts.date ? { date: opts.date } : {}),
     }));
   if (movements.length > 0) await tx.moneyMovement.createMany({ data: movements });
+}
+
+// Money from a cleared cheque on a voided bill has to go back out of the account
+// it was cashed or deposited into, today: that is when the refund happens.
+//
+// The cheque row has no account of its own; the CHEQUE_CLEAR movement that
+// setChequeStatus writes ("Cheque 123 (RECEIVED) → cash") does, so it is read
+// back from there. Falls back to the bank.
+async function refundClearedCheques(tx: Tx, chequeIds: string[], note: string) {
+  const cleared = await tx.cheque.findMany({ where: { id: { in: chequeIds }, status: "CLEARED" } });
+  if (cleared.length === 0) return;
+  const accounts = await getMoneyAccountIds(tx);
+  const clears = await tx.moneyMovement.findMany({
+    where: {
+      type: "CHEQUE_CLEAR",
+      OR: cleared.map((c) => ({ amountPaisa: c.amountPaisa, note: { startsWith: `Cheque ${c.number} (RECEIVED)` } })),
+    },
+    orderBy: { date: "desc" },
+    select: { accountId: true, amountPaisa: true, note: true },
+  });
+  await tx.moneyMovement.createMany({
+    data: cleared.map((c) => {
+      const clear = clears.find((m) => m.amountPaisa === c.amountPaisa && m.note?.startsWith(`Cheque ${c.number} (RECEIVED)`));
+      return {
+        accountId: clear?.accountId ?? accountIdOrThrow(accounts, "BANK"),
+        type: "VOID_REVERSAL" as const,
+        amountPaisa: -c.amountPaisa,
+        note: `${note}: refund of cleared cheque ${c.number}`,
+      };
+    }),
+  });
+}
+
+// Hold a bill and its cheques until the transaction ends, so an edit, a void and
+// a cheque being cleared take turns. Read the bill AFTER this: what was read
+// before may already have been changed by whoever held it.
+export async function lockBill(tx: Tx, invoiceId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "id" = ${invoiceId} FOR NO KEY UPDATE`;
+  await tx.$queryRaw`
+    SELECT c."id" FROM "Cheque" c JOIN "InvoicePayment" p ON p."chequeId" = c."id"
+    WHERE p."invoiceId" = ${invoiceId} ORDER BY c."id" FOR NO KEY UPDATE OF c
+  `;
+}
+
+// Why a bill cannot be voided, or null when it can (see returnsBlockingVoid).
+export async function voidBlocker(tx: Tx, invoiceId: string): Promise<string | null> {
+  const bill = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, customerId: true, createdAt: true } });
+  return bill ? returnsBlockingVoid(tx, bill) : null;
+}
+
+// Why a bill cannot be edited, or null when it can.
+//
+// Editing removes and re-creates the bill's payments. A cheque that already
+// cleared is money in the bank, and one that bounced is history the register
+// must keep — re-creating either would leave a fresh PENDING cheque for money
+// that has already been settled one way or the other.
+export async function editBlocker(tx: Tx, invoiceId: string): Promise<string | null> {
+  const settled = await tx.invoicePayment.findMany({
+    where: { invoiceId, cheque: { status: { in: ["CLEARED", "BOUNCED"] } } },
+    select: { cheque: { select: { number: true, status: true } } },
+  });
+  if (settled.length === 0) return null;
+  const c = settled[0].cheque!;
+  return `Cheque ${c.number} on this bill has already ${c.status === "CLEARED" ? "cleared" : "bounced"}, so its payments can no longer be changed. Void the bill and make a new one, or record a return.`;
 }
 
 // Stock coming back in when a bill is voided — reversing rows rather than

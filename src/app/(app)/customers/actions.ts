@@ -7,7 +7,8 @@ import { safeAction } from "@/lib/action-errors";
 import { TX_OPTIONS } from "@/lib/tx";
 import { requireOwnerApi, requirePermApi } from "@/lib/guards";
 import { formatPKR, rupeesToPaisa } from "@/lib/money";
-import { docTotal } from "@/lib/receivables";
+import { docTotal, isBounced, sumPaid } from "@/lib/receivables";
+import { dateFromInput } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { requireMoneyAccountId } from "@/lib/money-accounts";
@@ -199,6 +200,9 @@ const paymentSchema = z.object({
   amountRs: z.coerce.number().positive("Enter an amount"),
   method: z.enum(["CASH", "CHEQUE", "ONLINE"]).default("CASH"),
   note: z.string().optional(),
+  chequeNumber: z.string().trim().optional(),
+  chequeBank: z.string().trim().optional(),
+  chequeDate: z.string().optional(), // YYYY-MM-DD; blank = today
 });
 
 // Lump-sum payment against the customer's balance (spec feature 21).
@@ -211,8 +215,13 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
     const user = await requirePermApi("customerPay");
     const parsed = paymentSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
-    const { customerId, amountRs, method, note } = parsed.data;
+    const { customerId, amountRs, method, note, chequeNumber, chequeBank, chequeDate } = parsed.data;
     const amountPaisa = rupeesToPaisa(amountRs);
+    if (method === "CHEQUE" && (!chequeNumber || !chequeBank)) {
+      return { ok: false, error: "Enter the cheque number and the bank." };
+    }
+    const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { name: true } });
+    if (!customer) return { ok: false, error: "Customer not found." };
 
     const links: { invoiceId: string; amountPaisa: number }[] = [];
     for (const [key, value] of formData.entries()) {
@@ -238,8 +247,8 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
           customerId: true,
           status: true,
           items: { select: { qtyMilli: true, ratePaisa: true, isSample: true } },
-          payments: { select: { amountPaisa: true } },
-          allocations: { select: { amountPaisa: true } },
+          payments: { select: { amountPaisa: true, cheque: { select: { status: true } } } },
+          allocations: { select: { amountPaisa: true, payment: { select: { amountPaisa: true, cheque: { select: { status: true } } } } } },
         },
       });
       const byId = new Map(bills.map((b) => [b.id, b]));
@@ -250,8 +259,8 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
         // What the bill still owes before any unlinked advance is applied.
         const owing =
           docTotal(b) -
-          b.payments.reduce((s, p) => s + p.amountPaisa, 0) -
-          b.allocations.reduce((s, a) => s + a.amountPaisa, 0);
+          sumPaid(b.payments) -
+          b.allocations.filter((a) => !isBounced(a.payment)).reduce((s, a) => s + a.amountPaisa, 0);
         if (l.amountPaisa > owing) {
           return { ok: false, error: `Bill #${b.number} only owes ${formatPKR(Math.max(0, owing))}.` };
         }
@@ -260,17 +269,34 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
     }
 
     const payment = await prisma.$transaction(async (tx) => {
+      // A cheque goes into the cheque register as PENDING, linked to the payment:
+      // it clears into cash or bank there, or bounces and is owed again.
+      const cheque =
+        method === "CHEQUE"
+          ? await tx.cheque.create({
+              data: {
+                number: chequeNumber!,
+                bank: chequeBank!,
+                amountPaisa,
+                chequeDate: dateFromInput(chequeDate) ?? new Date(),
+                direction: "RECEIVED",
+                status: "PENDING",
+                partyName: customer.name,
+              },
+              select: { id: true },
+            })
+          : null;
       const payment = await tx.payment.create({
         data: {
           customerId,
           amountPaisa,
           method,
+          chequeId: cheque?.id ?? null,
           note: note || "Payment received",
           allocations: { create: links },
         },
       });
-      // Cash/online receipts move money into an account (feature 24). Cheque payments
-      // are tracked via the cheque register (Step 12) and clear later.
+      // Cash/online receipts move money into an account (feature 24).
       if (method === "CASH" || method === "ONLINE") {
         const kind = method === "CASH" ? "CASH" : "BANK";
         await tx.moneyMovement.create({
@@ -285,13 +311,12 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
       return payment;
     }, TX_OPTIONS);
 
-    const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { name: true } });
     await audit(
       user,
       "PAYMENT_RECEIVE",
       "Payment",
       payment.id,
-      `${formatPKR(amountPaisa)} ${method.toLowerCase()} from ${customer?.name ?? "customer"}` +
+      `${formatPKR(amountPaisa)} ${method.toLowerCase()} from ${customer.name}` +
         (billNos.length ? ` against bill ${billNos.map((n) => `#${n}`).join(", ")}` : "") +
         (amountPaisa > linkedTotal && billNos.length ? `, ${formatPKR(amountPaisa - linkedTotal)} advance` : "")
     );
@@ -300,6 +325,7 @@ export async function recordCustomerPayment(formData: FormData): Promise<ActionR
     revalidatePath(`/customers/${customerId}`);
     revalidatePath("/aging");
     revalidatePath("/billing");
+    if (method === "CHEQUE") revalidatePath("/cheques");
     return { ok: true };
 }, (error) => ({ ok: false, error }));
 }
@@ -336,6 +362,9 @@ export async function removeBillFromPayment(input: unknown): Promise<ActionResul
     if (!alloc) return { ok: false, error: "That bill is no longer on this payment. Refresh the page." };
     const { payment } = alloc;
     const billNo = alloc.invoice.number;
+    if (mode === "REDUCE" && payment.chequeId) {
+      return { ok: false, error: "A cheque payment can't be reduced. Keep the money as advance, or mark the cheque Bounced on the Cheques page if it did not clear." };
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.paymentAllocation.delete({ where: { id: alloc.id } });

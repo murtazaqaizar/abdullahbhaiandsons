@@ -59,7 +59,7 @@ export default async function ChequesPage({
     <div>
       <PageHeader
         title="Cheques"
-        description="Track every cheque — received and issued — through pending → cleared / bounced. Clearing a cheque moves money in/out of the bank."
+        description="Track every cheque — received and issued — through pending → cleared / bounced. Clearing a cheque moves money in/out of the bank. Cheques taken on a bill or as a customer payment are added here automatically."
       />
 
       {canAdd && (

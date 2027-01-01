@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { docTotal, getLaterPaidByInvoice, sumLines } from "@/lib/receivables";
+import { docTotal, getLaterPaidByInvoice, isBounced, sumLines, sumPaid, PAYMENTS_WITH_CHEQUE } from "@/lib/receivables";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { docTitle } from "@/lib/doc-title";
@@ -53,12 +53,12 @@ export default async function CustomerStatementPage({
     // Every active bill is a charge; money taken at billing time shows as a credit.
     prisma.invoice.findMany({
       where: { customerId: id, status: "ACTIVE" },
-      include: { items: true, payments: true },
+      include: { items: true, payments: PAYMENTS_WITH_CHEQUE },
       orderBy: { date: "asc" },
     }),
     prisma.payment.findMany({
       where: { customerId: id },
-      include: { allocations: { include: { invoice: { select: { number: true } } }, orderBy: { createdAt: "asc" } } },
+      include: { cheque: { select: { status: true, number: true } }, allocations: { include: { invoice: { select: { number: true } } }, orderBy: { createdAt: "asc" } } },
       orderBy: { date: "asc" },
     }),
     prisma.creditNote.findMany({
@@ -71,17 +71,18 @@ export default async function CustomerStatementPage({
   const allRows: Row[] = [
     ...invoices.map((inv) => ({
       date: inv.date,
-      kind: `Bill #${inv.number}`,
+      kind: `Bill #${inv.number}${inv.payments.some(isBounced) ? " (cheque bounced, not counted)" : ""}`,
       debit: docTotal(inv),
-      credit: inv.payments.reduce((s, p) => s + p.amountPaisa, 0),
+      credit: sumPaid(inv.payments),
     })),
     ...payments.map((p) => ({
       date: p.date,
       kind:
         `Payment (${p.method})` +
-        (p.allocations.length ? ` — bill ${p.allocations.map((a) => `#${a.invoice.number}`).join(", ")}` : ""),
+        (p.allocations.length ? ` — bill ${p.allocations.map((a) => `#${a.invoice.number}`).join(", ")}` : "") +
+        (isBounced(p) ? ` — cheque ${p.cheque!.number} of ${formatPKR(p.amountPaisa)} bounced, not counted` : ""),
       debit: 0,
-      credit: p.amountPaisa,
+      credit: sumPaid([p]),
     })),
     ...creditNotes.map((cn) => ({
       date: cn.date,
@@ -125,7 +126,7 @@ export default async function CustomerStatementPage({
   const bills = invoices
     .map((inv) => {
       const total = docTotal(inv);
-      const atBilling = inv.payments.reduce((s, p) => s + p.amountPaisa, 0);
+      const atBilling = sumPaid(inv.payments);
       const paid = atBilling + (laterPaid.get(inv.id) ?? 0);
       return { id: inv.id, number: inv.number, date: inv.date, total, atBilling, paid, owing: total - paid };
     })
@@ -133,7 +134,7 @@ export default async function CustomerStatementPage({
 
   const totalBilled = bills.reduce((s, b) => s + b.total, 0);
   const paidAtBilling = bills.reduce((s, b) => s + b.atBilling, 0);
-  const lumpTotal = payments.reduce((s, p) => s + p.amountPaisa, 0);
+  const lumpTotal = sumPaid(payments);
   const returnsTotal = creditNotes.reduce(
     (s, cn) => s + sumLines(cn.items),
     0
@@ -305,6 +306,7 @@ export default async function CustomerStatementPage({
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <span>
                               {p.date.toLocaleDateString("en-PK")} · {p.method.toLowerCase()}
+                              {p.cheque && <span className={isBounced(p) ? "text-bad" : "text-ink-muted"}> · cheque {p.cheque.number} ({p.cheque.status.toLowerCase()})</span>}
                               {p.note && p.note !== "Payment received" && <span className="text-ink-muted"> · {p.note}</span>}
                             </span>
                             <span className="font-mono font-medium">{formatPKR(p.amountPaisa)}</span>
@@ -317,7 +319,8 @@ export default async function CustomerStatementPage({
                                   billNo={a.invoice.number}
                                   amountPaisa={a.amountPaisa}
                                   canRemove={canPay}
-                                  canReduce={canReduce}
+                                  canReduce={canReduce && !p.cheque}
+                                  reduceNote={p.cheque ? "A cheque can't be reduced. If it did not clear, mark it Bounced on the Cheques page and the customer owes it again." : undefined}
                                 />
                               </li>
                             ))}

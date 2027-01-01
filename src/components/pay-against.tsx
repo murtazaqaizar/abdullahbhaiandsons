@@ -23,6 +23,7 @@ export function PayAgainst({
   methods,
   submitLabel,
   action,
+  chequeMethod,
 }: {
   /** Extra form fields, e.g. { customerId }. */
   hidden: Record<string, string>;
@@ -34,6 +35,8 @@ export function PayAgainst({
   methods: { value: string; label: string }[];
   submitLabel: string;
   action: (fd: FormData) => Promise<Result>;
+  /** The method value that needs the cheque's number, bank and date, if any. */
+  chequeMethod?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -46,6 +49,11 @@ export function PayAgainst({
   const [note, setNote] = useState("");
   // docId -> rupees put against that document; present = ticked.
   const [picked, setPicked] = useState<Record<string, string>>({});
+
+  const [chequeNumber, setChequeNumber] = useState("");
+  const [chequeBank, setChequeBank] = useState("");
+  const [chequeDate, setChequeDate] = useState("");
+  const isCheque = Boolean(chequeMethod) && method === chequeMethod;
 
   const linkedPaisa = Object.values(picked).reduce((s, v) => s + toPaisa(v), 0);
   const amountRs = typed ? typedRs : linkedPaisa > 0 ? toRs(linkedPaisa) : "";
@@ -81,6 +89,11 @@ export function PayAgainst({
     fd.set("amountRs", amountRs);
     fd.set("method", method);
     if (note) fd.set("note", note);
+    if (isCheque) {
+      fd.set("chequeNumber", chequeNumber);
+      fd.set("chequeBank", chequeBank);
+      fd.set("chequeDate", chequeDate);
+    }
     for (const [id, rs] of Object.entries(picked)) fd.set(`${fieldPrefix}${id}`, rs);
     start(async () => {
       const res = await action(fd);
@@ -92,6 +105,9 @@ export function PayAgainst({
       setTypedRs("");
       setTyped(false);
       setNote("");
+      setChequeNumber("");
+      setChequeBank("");
+      setChequeDate("");
       setPicked({});
       router.refresh();
     });
@@ -127,6 +143,23 @@ export function PayAgainst({
           </Select>
         </div>
       </div>
+
+      {isCheque && (
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <Label htmlFor="pay-cheque-no">Cheque #</Label>
+            <Input id="pay-cheque-no" value={chequeNumber} onChange={(e) => setChequeNumber(e.target.value)} required />
+          </div>
+          <div>
+            <Label htmlFor="pay-cheque-bank">Bank</Label>
+            <Input id="pay-cheque-bank" value={chequeBank} onChange={(e) => setChequeBank(e.target.value)} required />
+          </div>
+          <div className="col-span-2">
+            <Label htmlFor="pay-cheque-date">Date on the cheque (blank = today)</Label>
+            <Input id="pay-cheque-date" type="date" value={chequeDate} onChange={(e) => setChequeDate(e.target.value)} />
+          </div>
+        </div>
+      )}
 
       {docs.length > 0 && (
         <fieldset className="min-w-0">

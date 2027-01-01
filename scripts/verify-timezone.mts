@@ -37,6 +37,8 @@ registerHooks({
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { prisma } = await import("../src/lib/prisma.js");
 const { default: ActivityPage } = await import("../src/app/(app)/activity/page.js");
+const { default: PurchaseOrdersPage } = await import("../src/app/(app)/purchase-orders/page.js");
+const { default: TransfersPage } = await import("../src/app/(app)/transfers/page.js");
 const { GET } = await import("../src/app/api/export/[type]/route.js");
 const { dateFromInput, dateInputValue, dayEnd, dayStart } = await import("../src/lib/dates.js");
 const { resolvePeriod } = await import("../src/lib/reports.js");
@@ -81,6 +83,16 @@ try {
   check("the 1 Dec filter has both 1 Dec entries only", names(await page({ from: "2026-12-01", to: "2026-12-01" })), ["afternoon", "early"]);
   check("the 30 Nov filter has the 11:30 PM entry only", names(await page({ from: "2026-11-30", to: "2026-11-30" })), ["before"]);
 
+  console.log("\nPurchase order and transfer filters");
+  const shop = await prisma.location.findFirstOrThrow();
+  const place = await prisma.location.create({ data: { name: TAG } });
+  const po = await prisma.purchaseOrder.create({ data: { vendorName: TAG, date: early } });
+  const move = await prisma.stockTransfer.create({ data: { fromLocationId: shop.id, toLocationId: place.id, username: TAG, createdAt: early } });
+  for (const [name, Page, id] of [["purchase order", PurchaseOrdersPage, po.id], ["transfer", TransfersPage, move.id]] as const) {
+    const on = async (d: string) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ from: d, to: d }) })).includes(id);
+    check(`a ${name} made at 1:30 AM is listed on its own day only`, [await on("2026-12-01"), await on("2026-11-30")], [true, false]);
+  }
+
   console.log("\nSpreadsheet download");
   await prisma.expense.create({ data: { category: TAG, amountPaisa: 100, date: early } });
   const csv = await (await GET(new Request("http://localhost/api/export/expenses"), { params: Promise.resolve({ type: "expenses" }) })).text();
@@ -88,6 +100,9 @@ try {
 } finally {
   await prisma.expense.deleteMany({ where: { category: TAG } });
   await prisma.auditLog.deleteMany({ where: { username: TAG } });
+  await prisma.purchaseOrder.deleteMany({ where: { vendorName: TAG } });
+  await prisma.stockTransfer.deleteMany({ where: { username: TAG } });
+  await prisma.location.deleteMany({ where: { name: TAG } });
   await prisma.$disconnect();
 }
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");

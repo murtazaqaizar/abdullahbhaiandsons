@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { dayEnd, dayStart } from "@/lib/dates";
 import { requirePage } from "@/lib/guards";
 import { formatPKR } from "@/lib/money";
-import { docTotal, getLaterPaidByInvoice } from "@/lib/receivables";
+import { docTotal, getLaterPaidByInvoice, sumPaid, PAYMENTS_WITH_CHEQUE } from "@/lib/receivables";
 import {
   Badge,
   Button,
@@ -72,7 +72,7 @@ export default async function BillingPage({
           : { date: "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      include: { customer: true, items: true, payments: true },
+      include: { customer: true, items: true, payments: PAYMENTS_WITH_CHEQUE },
     }),
     prisma.invoice.count({ where }),
   ]);
@@ -87,7 +87,7 @@ export default async function BillingPage({
   // Decorate once so the group aggregates and the rows agree.
   const rows = invoices.map((inv) => {
     const totalPaisa = docTotal(inv);
-    const paid = inv.payments.reduce((s, p) => s + p.amountPaisa, 0) + (laterPaid.get(inv.id) ?? 0);
+    const paid = sumPaid(inv.payments) + (laterPaid.get(inv.id) ?? 0);
     const voided = inv.status === "VOIDED";
     // A record-only old bill is a copy for reference: it charges nobody.
     const record = inv.status === "RECORD";

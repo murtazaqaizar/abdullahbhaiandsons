@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { getLowStock } from "@/lib/stock";
-import { getAging } from "@/lib/receivables";
+import { getAging, sumPaid, PAYMENTS_WITH_CHEQUE } from "@/lib/receivables";
 import { getSalesTotals, } from "@/lib/reports";
 import { docTotal, getLaterPaidByInvoice } from "@/lib/receivables";
 import { getAccountBalances } from "@/lib/money-accounts";
@@ -74,7 +74,7 @@ export default async function DashboardPage() {
     prisma.invoice.findMany({
       orderBy: { date: "desc" },
       take: seeBills ? 12 : 0,
-      include: { customer: true, items: true, payments: true },
+      include: { customer: true, items: true, payments: PAYMENTS_WITH_CHEQUE },
     }),
   ]);
 
@@ -95,7 +95,7 @@ export default async function DashboardPage() {
   // Group the working list by day, same treatment as the Billing page.
   const rows = recentBills.map((inv) => {
     const totalPaisa = docTotal(inv);
-    const paid = inv.payments.reduce((s, p) => s + p.amountPaisa, 0) + (laterPaid.get(inv.id) ?? 0);
+    const paid = sumPaid(inv.payments) + (laterPaid.get(inv.id) ?? 0);
     const voided = inv.status === "VOIDED";
     return {
       inv,

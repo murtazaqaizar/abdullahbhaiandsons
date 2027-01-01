@@ -17,6 +17,10 @@ import { num } from "@/lib/sql";
 //
 // Voided invoices are excluded entirely (improvement 2).
 //
+// A payment made by a cheque that BOUNCED was never received, so it is left out
+// of every "paid" sum: the customer owes that money again. Pending and cleared
+// cheques count as paid, as they always have.
+//
 // PERFORMANCE: these sums are done by Postgres, not by pulling the whole sales
 // history into Node. The old version ran `invoice.findMany({ status: ACTIVE })`
 // with every line item and payment included on every dashboard / customer-list
@@ -69,6 +73,16 @@ export const INVOICE_ITEMS_NET = Prisma.sql`(
   ) l
 )`;
 
+// Money received on a bill or as a lump sum, ignoring bounced cheques. Callers
+// that use it must load `cheque: { select: { status: true } }` with the payments.
+export type CountedPayment = { amountPaisa: number; cheque?: { status: string } | null };
+export const isBounced = (p: CountedPayment) => p.cheque?.status === "BOUNCED";
+export const sumPaid = (payments: CountedPayment[]) => payments.reduce((s, p) => s + (isBounced(p) ? 0 : p.amountPaisa), 0);
+// Prisma `include` for payments, so `sumPaid` can see the cheque status.
+export const PAYMENTS_WITH_CHEQUE = { include: { cheque: { select: { status: true, number: true } } } } as const;
+// Prisma `where` for lump-sum Payment rows whose money really arrived.
+const PAYMENT_NOT_BOUNCED = { OR: [{ chequeId: null }, { cheque: { status: { not: "BOUNCED" as const } } }] };
+
 export type CustomerLedger = {
   customerId: string;
   openingPaisa: number;
@@ -101,7 +115,7 @@ export async function getCustomerLedgers(
     ? Prisma.sql`AND i."customerId" IN (${Prisma.join(customerIds)})`
     : Prisma.empty;
   const scopePayment = customerIds
-    ? Prisma.sql`WHERE p."customerId" IN (${Prisma.join(customerIds)})`
+    ? Prisma.sql`AND p."customerId" IN (${Prisma.join(customerIds)})`
     : Prisma.empty;
   const scopeCreditNote = customerIds
     ? Prisma.sql`AND n."customerId" IN (${Prisma.join(customerIds)})`
@@ -134,13 +148,15 @@ export async function getCustomerLedgers(
       SELECT i."customerId", SUM(p."amountPaisa") AS "paid"
       FROM "Invoice" i
       JOIN "InvoicePayment" p ON p."invoiceId" = i."id"
-      WHERE i."status" = 'ACTIVE' ${scopeInvoice}
+      LEFT JOIN "Cheque" chq ON chq."id" = p."chequeId"
+      WHERE i."status" = 'ACTIVE' AND chq."status" IS DISTINCT FROM 'BOUNCED' ${scopeInvoice}
       GROUP BY i."customerId"
     ) ip ON ip."customerId" = c."id"
     LEFT JOIN (
       SELECT p."customerId", SUM(p."amountPaisa") AS "paid"
       FROM "Payment" p
-      ${scopePayment}
+      LEFT JOIN "Cheque" chq ON chq."id" = p."chequeId"
+      WHERE chq."status" IS DISTINCT FROM 'BOUNCED' ${scopePayment}
       GROUP BY p."customerId"
     ) pm ON pm."customerId" = c."id"
     LEFT JOIN (
@@ -203,10 +219,13 @@ export async function getTotalReceivable(): Promise<number> {
           SELECT SUM(p."amountPaisa")
           FROM "Invoice" i
           JOIN "InvoicePayment" p ON p."invoiceId" = i."id"
-          WHERE i."customerId" = c."id" AND i."status" = 'ACTIVE'
+          LEFT JOIN "Cheque" chq ON chq."id" = p."chequeId"
+          WHERE i."customerId" = c."id" AND i."status" = 'ACTIVE' AND chq."status" IS DISTINCT FROM 'BOUNCED'
         ), 0)
       - COALESCE((
-          SELECT SUM(p."amountPaisa") FROM "Payment" p WHERE p."customerId" = c."id"
+          SELECT SUM(p."amountPaisa") FROM "Payment" p
+          LEFT JOIN "Cheque" chq ON chq."id" = p."chequeId"
+          WHERE p."customerId" = c."id" AND chq."status" IS DISTINCT FROM 'BOUNCED'
         ), 0)
       - COALESCE((
           SELECT SUM(ROUND(ci."qtyMilli"::numeric * ci."ratePaisa" / 1000))
@@ -238,9 +257,10 @@ type OpenBillRow = { id: string; customerId: string; outstanding: number | strin
 
 // Bills a payment was received against (client request 2026-12-08) come first:
 // each linked amount settles its own bill, up to what that bill still owes.
-// Everything else — unlinked payments, linked money whose bill was voided or
-// is already covered, returns credited to the account — is free credit,
-// applied to the opening balance first and then to the oldest bills.
+// Everything else (unlinked payments, linked money whose bill was voided or is
+// already covered, returns credited to the account, a negative opening = an
+// advance from day one) is free credit, applied to the opening balance first
+// and then to the oldest bills.
 //
 // `bills` must be one customer's still-unpaid bills (after money taken at
 // billing), oldest first. Pure, so the order of settling can be tested directly.
@@ -259,7 +279,7 @@ export function settleBills(
       usedByLinks += use;
     }
   }
-  let free = Math.max(0, totalCreditPaisa - usedByLinks);
+  let free = Math.max(0, totalCreditPaisa - usedByLinks) + Math.max(0, -openingPaisa);
   const onOpening = Math.min(free, Math.max(0, openingPaisa));
   free -= onOpening;
   for (const b of bills) {
@@ -273,14 +293,17 @@ export function settleBills(
   return { paid, openingLeft: Math.max(0, openingPaisa) - onOpening };
 }
 
-// invoiceId → paisa of later payments linked to that ACTIVE bill.
+// invoiceId → paisa of later payments linked to that ACTIVE bill, leaving out
+// bounced cheques (same rule as balances).
 async function getLinkedByInvoice(customerIds?: string[]): Promise<Map<string, number>> {
   const scope = customerIds ? Prisma.sql`AND i."customerId" IN (${Prisma.join(customerIds)})` : Prisma.empty;
   const rows = await prisma.$queryRaw<{ invoiceId: string; linked: number | string }[]>`
     SELECT a."invoiceId", SUM(a."amountPaisa") AS "linked"
     FROM "PaymentAllocation" a
     JOIN "Invoice" i ON i."id" = a."invoiceId"
-    WHERE i."status" = 'ACTIVE' ${scope}
+    JOIN "Payment" p ON p."id" = a."paymentId"
+    LEFT JOIN "Cheque" chq ON chq."id" = p."chequeId"
+    WHERE i."status" = 'ACTIVE' AND chq."status" IS DISTINCT FROM 'BOUNCED' ${scope}
     GROUP BY a."invoiceId"
   `;
   return new Map(rows.map((r) => [r.invoiceId, num(r.linked)]));
@@ -314,6 +337,8 @@ export async function getLaterPaidByInvoice(customerIds?: string[]): Promise<Map
         LEFT JOIN (
           SELECT ip."invoiceId", SUM(ip."amountPaisa") AS "paid"
           FROM "InvoicePayment" ip
+          LEFT JOIN "Cheque" chq ON chq."id" = ip."chequeId"
+          WHERE chq."status" IS DISTINCT FROM 'BOUNCED'
           GROUP BY ip."invoiceId"
         ) p ON p."invoiceId" = i."id"
         WHERE i."status" = 'ACTIVE' ${scopeInvoice}
@@ -323,7 +348,7 @@ export async function getLaterPaidByInvoice(customerIds?: string[]): Promise<Map
     `,
     prisma.payment.groupBy({
       by: ["customerId"],
-      where: ids ? { customerId: { in: ids } } : {},
+      where: { ...(ids ? { customerId: { in: ids } } : {}), ...PAYMENT_NOT_BOUNCED },
       _sum: { amountPaisa: true },
     }),
     prisma.$queryRaw<{ customerId: string; credited: number | string }[]>`
@@ -456,6 +481,8 @@ export async function getOutstandingBills(asOf: Date = new Date()): Promise<Cust
         LEFT JOIN (
           SELECT ip."invoiceId", SUM(ip."amountPaisa") AS "paid"
           FROM "InvoicePayment" ip
+          LEFT JOIN "Cheque" chq ON chq."id" = ip."chequeId"
+          WHERE chq."status" IS DISTINCT FROM 'BOUNCED'
           GROUP BY ip."invoiceId"
         ) p ON p."invoiceId" = i."id"
         WHERE i."status" = 'ACTIVE'
@@ -463,7 +490,7 @@ export async function getOutstandingBills(asOf: Date = new Date()): Promise<Cust
       WHERE x."outstanding" > 0
       ORDER BY x."date" ASC, x."number" ASC
     `,
-    prisma.payment.groupBy({ by: ["customerId"], _sum: { amountPaisa: true } }),
+    prisma.payment.groupBy({ by: ["customerId"], where: PAYMENT_NOT_BOUNCED, _sum: { amountPaisa: true } }),
     prisma.$queryRaw<{ customerId: string; credited: number | string }[]>`
       SELECT n."customerId", SUM(ROUND(ci."qtyMilli"::numeric * ci."ratePaisa" / 1000)) AS "credited"
       FROM "CreditNote" n

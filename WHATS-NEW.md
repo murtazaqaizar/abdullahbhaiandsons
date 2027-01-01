@@ -3,6 +3,26 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Cheques, returns and voids keep the money and stock right (2027-01-01)
+
+Nothing already saved was changed. These rules apply from now on.
+
+- **A cheque that bounces is owed again.** Before, the bill still showed as paid. It stays listed on
+  the bill and statement, marked bounced.
+- **A customer paying later by cheque** now needs the cheque number and bank, and the cheque goes into
+  **Cheques** by itself. Don't add it there a second time. The money reaches Cash or Bank when you
+  mark it Cleared.
+- **Voiding a bill whose cheque already cleared** takes the money back out of the account it went
+  into. A bill with a cleared or bounced cheque can't be edited; void it and make it again.
+- **Returns** ask which bill the goods came from. More than was sold on that bill is refused. With no
+  bill chosen, more than the customer ever bought asks you first.
+- **A bill whose goods came back can't be voided**, so the stock isn't added twice. Return the rest
+  instead.
+- **Voiding a bill made from a quotation** opens the quotation again.
+- **Money a customer paid in advance** (a minus opening balance) now shows as settled on their bills.
+- **Add stock:** taking back a wrong entry stops at what is still on the shelf.
+- Two people editing, voiding or clearing the same thing at the same moment can't count it twice.
+
 ## Add stock without a purchase (2027-01-01)
 
 - **Products**: the stock box has a new choice, **Add stock**. Stock goes up, nothing is added to
@@ -53,6 +73,18 @@ deliberately not carried over — it is a different shop's history.
 - **Profit** now takes off samples given from the Products page and stock that was broken, lost or
   counted short. Past months change if they had such entries.
 - **Returns take back the cost at the time of sale**, not today's cost. This applies to new returns.
+
+## Security update of the web framework (2026-12-28)
+
+- Next.js, the framework the software is built on, moved from 16.2.10 to 16.5.3, which includes
+  the security fixes released in between. No page or button changes.
+- The new version also fixes the cause of the stuck **Saving…** button, so the workaround
+  described below is no longer needed and was removed.
+
+## Saves no longer get stuck on "Saving…" (2026-12-28)
+
+- Fixed: after a save, the button often stayed on **Saving…** and the page kept its old content,
+  although the save had worked. It affected payments, settings, expenses and other forms.
 
 ## Line amounts and a discount on the bill (2026-12-12)
 

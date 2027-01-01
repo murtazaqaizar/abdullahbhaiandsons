@@ -8,7 +8,7 @@ import { requirePage } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { formatPKR } from "@/lib/money";
 import { formatQtyUnit } from "@/lib/qty";
-import { discountLabel, docTotal, getLaterPaidByInvoice, lineTotal, sumLines } from "@/lib/receivables";
+import { discountLabel, docTotal, getLaterPaidByInvoice, isBounced, lineTotal, sumLines, sumPaid, PAYMENTS_WITH_CHEQUE } from "@/lib/receivables";
 import { getBusinessSettings } from "@/lib/settings";
 import { contactLine, dateFieldOf, drawsTextHeader } from "@/lib/letterhead";
 import { PrintSheet } from "@/components/print-sheet";
@@ -36,11 +36,11 @@ export default async function InvoicePrintPage({
   const invoice = await prisma.invoice.findUnique({
     where: { id },
     include: { customer: true, items: { include: { product: { include: PRODUCT_BRAND }, color: { select: { name: true } } } },
-      payments: { include: { cheque: { select: { number: true } } } },
+      payments: PAYMENTS_WITH_CHEQUE,
       // Later payments the customer said were for this bill (client request
       // 2026-12-12: "which bill this payment came against").
       allocations: {
-        include: { payment: { include: { cheque: { select: { number: true } } } } },
+        include: { payment: PAYMENTS_WITH_CHEQUE },
         orderBy: { payment: { date: "asc" } },
       },
     },
@@ -51,7 +51,7 @@ export default async function InvoicePrintPage({
   const subtotal = sumLines(invoice.items);
   const total = docTotal(invoice);
 
-  const paid = invoice.payments.reduce((s, p) => s + p.amountPaisa, 0);
+  const paid = sumPaid(invoice.payments);
   // Paid on the customer's account after the bill was made, applied oldest bill
   // first. A voided bill is not a charge, so nothing is applied to it.
   const paidLater =
@@ -63,10 +63,10 @@ export default async function InvoicePrintPage({
   const owing = record ? 0 : total - paid - paidLater;
 
   // Payments received against this bill, for the panel under the sheet. Every
-  // payment counts here (this app has no payment reversal), the same rule as the
-  // balance above. What "Paid later" holds beyond these came from an advance or
+  // payment counts here except a bounced cheque, the same rule as the balance
+  // above. What "Paid later" holds beyond these came from an advance or
   // a return on the account, which settles the oldest bills first.
-  const linkedPaid = invoice.status === "ACTIVE" ? invoice.allocations.reduce((s, a) => s + a.amountPaisa, 0) : 0;
+  const linkedPaid = invoice.status === "ACTIVE" ? invoice.allocations.reduce((s, a) => s + (isBounced(a.payment) ? 0 : a.amountPaisa), 0) : 0;
   const fromAccount = Math.max(0, paidLater - linkedPaid);
   const method = (m: string) => m.charAt(0) + m.slice(1).toLowerCase().replace(/_/g, " ");
   const shortDate = (d: Date) => d.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" });
@@ -142,6 +142,7 @@ export default async function InvoicePrintPage({
               invoice.payments.map((p) => (
                 <p key={p.id} className="font-medium">
                   {p.method} {formatPKR(p.amountPaisa)}
+                  {isBounced(p) && " (bounced)"}
                 </p>
               ))
             )}
@@ -283,7 +284,7 @@ export default async function InvoicePrintPage({
                         <td className="py-1.5 pr-3">{method(p.method)}</td>
                         <td className="py-1.5 pr-3">
                           Paid when the bill was made
-                          {p.cheque && ` · cheque ${p.cheque.number}`}
+                          {p.cheque && ` · cheque ${p.cheque.number}${isBounced(p) ? " (bounced, not counted)" : ""}`}
                         </td>
                         <td className="py-1.5 text-right font-mono">{formatPKR(p.amountPaisa)}</td>
                       </tr>
@@ -295,7 +296,7 @@ export default async function InvoicePrintPage({
                         <td className="py-1.5 pr-3">
                           Payment received for this bill
                           {a.payment.amountPaisa !== a.amountPaisa && ` (part of ${formatPKR(a.payment.amountPaisa)})`}
-                          {a.payment.cheque && ` · cheque ${a.payment.cheque.number}`}
+                          {a.payment.cheque && ` · cheque ${a.payment.cheque.number}${isBounced(a.payment) ? " (bounced, not counted)" : ""}`}
                           {a.payment.note && a.payment.note !== "Payment received" && ` · ${a.payment.note}`}
                         </td>
                         <td className="py-1.5 text-right font-mono">{formatPKR(a.amountPaisa)}</td>

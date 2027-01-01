@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createCustomer, recordCustomerPayment, restoreCustomer, type ActionResult } from "./actions";
 import { Button, Panel, Input, Label, Select, numInputClass } from "@/components/ui";
 
@@ -45,12 +45,13 @@ export function AddCustomer({ canSetOpening }: { canSetOpening: boolean }) {
 }
 
 export function CustomerPayment({ customerId }: { customerId: string }) {
+  const [method, setMethod] = useState("CASH");
   const [state, formAction, pending] = useActionState(
     async (_p: ActionResult, fd: FormData) => recordCustomerPayment(fd),
     { ok: false }
   );
   return (
-    <form action={formAction} className="flex items-center gap-1">
+    <form action={formAction} className="flex flex-wrap items-center gap-1">
       <input type="hidden" name="customerId" value={customerId} />
       <Input
         name="amountRs"
@@ -62,11 +63,18 @@ export function CustomerPayment({ customerId }: { customerId: string }) {
         aria-label="Payment amount"
         required
       />
-      <Select name="method" defaultValue="CASH" className="w-24" aria-label="Payment method">
+      <Select name="method" value={method} onChange={(e) => setMethod(e.target.value)} className="w-24" aria-label="Payment method">
         <option value="CASH">Cash</option>
         <option value="ONLINE">Online</option>
         <option value="CHEQUE">Cheque</option>
       </Select>
+      {method === "CHEQUE" && (
+        <>
+          <Input name="chequeNumber" placeholder="Cheque #" className="w-24" aria-label="Cheque number" required />
+          <Input name="chequeBank" placeholder="Bank" className="w-24" aria-label="Bank" required />
+          <Input name="chequeDate" type="date" className="w-36" aria-label="Date on the cheque, blank for today" />
+        </>
+      )}
       <Button type="submit" variant="secondary" disabled={pending} className="px-3 py-2">
         {pending ? "…" : "Pay"}
       </Button>
