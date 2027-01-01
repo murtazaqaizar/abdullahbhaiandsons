@@ -3,6 +3,13 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Add stock without a purchase (2027-01-01)
+
+- **Products**: the stock box has a new choice, **Add stock**. Stock goes up, nothing is added to
+  Purchases, and cash, bank, supplier dues and profit stay the same.
+- The box now starts on **Choose…** instead of **Return in**, so new stock isn't entered as a return
+  by mistake.
+
 ## Pakistan time everywhere (2027-01-01)
 
 - The **Activity log** and every other time on the site now show Pakistan time. Before, they were five
