@@ -69,7 +69,6 @@ export default async function InvoicePrintPage({
   const linkedPaid = invoice.status === "ACTIVE" ? invoice.allocations.reduce((s, a) => s + a.amountPaisa, 0) : 0;
   const fromAccount = Math.max(0, paidLater - linkedPaid);
   const method = (m: string) => m.charAt(0) + m.slice(1).toLowerCase().replace(/_/g, " ");
-  // The server runs in UTC; show Pakistan dates.
   const shortDate = (d: Date) => d.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" });
 
   const waText = `Assalam-o-Alaikum ${invoice.customer.name}, here is your invoice #${invoice.number} from ${settings.name} for ${formatPKR(total)}${

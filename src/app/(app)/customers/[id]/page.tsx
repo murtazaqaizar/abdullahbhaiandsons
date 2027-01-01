@@ -7,7 +7,7 @@ import { requirePage } from "@/lib/guards";
 import { formatPKR } from "@/lib/money";
 import { getBusinessSettings } from "@/lib/settings";
 import { drawsTextHeader } from "@/lib/letterhead";
-import { daysSince } from "@/lib/dates";
+import { dayEnd, daysSince, dayStart } from "@/lib/dates";
 import { PrintSheet } from "@/components/print-sheet";
 import {
   Badge,
@@ -26,12 +26,6 @@ import { can } from "@/lib/permissions";
 import { LinkedBillRow, ReceivePayment } from "./payment-panel";
 
 type Row = { date: Date; kind: string; debit: number; credit: number };
-
-function endOfDay(d: Date) {
-  const x = new Date(d);
-  x.setHours(23, 59, 59, 999);
-  return x;
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -97,8 +91,8 @@ export default async function CustomerStatementPage({
     })),
   ].sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  const fromDate = from ? new Date(from) : null;
-  const toDate = to ? endOfDay(new Date(to)) : null;
+  const fromDate = from ? dayStart(from) : null;
+  const toDate = to ? dayEnd(to) : null;
 
   // Opening balance for the chosen period = starting balance + everything before `from`.
   let opening = customer.openingBalancePaisa;

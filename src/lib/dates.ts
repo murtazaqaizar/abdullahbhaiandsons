@@ -42,9 +42,8 @@ export function daysSince(from: Date, now: Date = new Date()): number {
  * `new Date("2026-10-16")` is midnight UTC — 05:00 in Pakistan — so a "from"
  * filter built that way skipped everything entered between midnight and 5 AM,
  * and a "to" filter built with setHours on it ran five hours into the next day.
- * Adding a time without a zone makes JavaScript read it as local time. This
- * app's server is not moved to Pakistan time (Vercel runs in UTC), so the
- * offset is written out. Pakistan has no daylight saving: +05:00 all year.
+ * The offset is written out so these are right even in a script that has not set
+ * the server's clock (src/lib/timezone.ts). Pakistan has no daylight saving.
  */
 export function dayStart(value: string): Date {
   return new Date(`${value}T00:00:00+05:00`);

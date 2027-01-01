@@ -3,6 +3,13 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Pakistan time everywhere (2027-01-01)
+
+- The **Activity log** and every other time on the site now show Pakistan time. Before, they were five
+  hours behind.
+- Anything entered between midnight and 5 AM now shows, and is counted, on the right day and month.
+  Nothing saved was changed.
+
 ## Cleaner A5 printing, and the full sales report (2027-01-01)
 
 - **Sales report**: every column now prints on A4 and A5. Before, the bill by bill report lost

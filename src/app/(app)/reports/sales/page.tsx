@@ -30,8 +30,7 @@ import { Button, EmptyState, Input, Label, PageHeader, Panel, Select } from "@/c
 export const metadata = { title: "Sales by brand / party" };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-// The server runs in UTC; the shop's days are Pakistan days (dayStart/dayEnd
-// already use +05:00), so dates here are read and shown in Pakistan time.
+// The shop's days are Pakistan days, as in dayStart/dayEnd.
 const PK = "Asia/Karachi";
 const day = (d: Date) => d.toLocaleDateString("en-PK", { year: "numeric", month: "short", day: "2-digit", timeZone: PK });
 

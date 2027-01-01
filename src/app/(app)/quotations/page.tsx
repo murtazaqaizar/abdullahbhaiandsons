@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { dayEnd, dayStart } from "@/lib/dates";
 import { requirePage } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { formatPKR } from "@/lib/money";
@@ -46,12 +47,8 @@ export default async function QuotationsPage({
   }
   if (sp.from || sp.to) {
     where.date = {};
-    if (sp.from) where.date.gte = new Date(sp.from);
-    if (sp.to) {
-      const end = new Date(sp.to);
-      end.setHours(23, 59, 59, 999);
-      where.date.lte = end;
-    }
+    if (sp.from) where.date.gte = dayStart(sp.from);
+    if (sp.to) where.date.lte = dayEnd(sp.to);
   }
 
   const [quotes, total] = await Promise.all([

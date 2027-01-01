@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { dateInputValue, todayInputValue } from "@/lib/dates";
 import { fromMilli, lineAmount, unitOf, unitShort } from "@/lib/qty";
 import { requirePermApi, ForbiddenError } from "@/lib/guards";
 import { docTotal, getAging, getCustomerLedgers, getLaterPaidByInvoice } from "@/lib/receivables";
@@ -147,7 +148,7 @@ export async function GET(
         const total = docTotal(i);
         const paid = i.payments.reduce((s, p) => s + p.amountPaisa, 0) + (laterPaid.get(i.id) ?? 0);
         rows.push([
-          i.number, i.oldBillNo ?? "", i.date.toISOString().slice(0, 10), i.customer.name, i.status,
+          i.number, i.oldBillNo ?? "", dateInputValue(i.date), i.customer.name, i.status,
           rs(total), rs(paid), rs(i.status !== "ACTIVE" ? 0 : total - paid), // VOIDED and RECORD charge nobody
         ]);
       }
@@ -159,7 +160,7 @@ export async function GET(
       rows = [["Date", "Category", "Note", "Paid from", "Amount (Rs)", "Status", "Void reason"]];
       for (const e of expenses) {
         rows.push([
-          e.date.toISOString().slice(0, 10), e.category, e.note ?? "", e.paidFrom?.name ?? "Cash",
+          dateInputValue(e.date), e.category, e.note ?? "", e.paidFrom?.name ?? "Cash",
           rs(e.amountPaisa), e.voidedAt ? "VOIDED" : "ACTIVE", e.voidReason ?? "",
         ]);
       }
@@ -210,7 +211,7 @@ export async function GET(
   return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "Content-Disposition": `attachment; filename="${name}-${todayInputValue()}.csv"`,
     },
   });
 }
