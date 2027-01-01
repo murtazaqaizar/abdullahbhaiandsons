@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { lineAmount } from "@/lib/qty";
-import { WebsiteError, fetchOrders, websiteOrigin, type WebsiteOrderData } from "./client";
+import { WebsiteError, fetchOrders, type Site, type WebsiteOrderData } from "./client";
 import { pairBills, suggestProducts, tallyOrder, type Matched, type Suggestion, type Tally, type TallyBill } from "./tally";
 
 export const RECENT_DAYS = 90;
@@ -22,12 +22,8 @@ export function readOnly<T>(work: (db: Prisma.TransactionClient) => Promise<T>):
   );
 }
 
-/** The website's address and key come from the hosting settings, not the database. */
-export function website(): { url: string; key: string } | null {
-  const key = process.env.WEBSITE_ORDERS_KEY?.trim();
-  const url = websiteOrigin(process.env.WEBSITE_ORDERS_URL?.trim() || "https://abdullahsons.com");
-  return key && url ? { url, key } : null;
-}
+/** The shop's one website. Another address is only for a test copy. */
+export const websiteUrl = () => process.env.WEBSITE_ORDERS_URL || "https://abdullahsons.com";
 
 const BILL_SELECT = {
   id: true,
@@ -67,7 +63,7 @@ export type Row = { order: Order; found: Found; bills: Bill[]; why: string[]; ma
 export type OurProduct = { id: string; code: string; name: string; model: string | null; brand: { name: string } | null };
 export type View = { rows: Row[]; products: Map<string, OurProduct>; matches: Map<string, Matched> };
 
-async function ordersSince(from: Date, site: { url: string; key: string }): Promise<Order[]> {
+async function ordersSince(from: Date, site: Site): Promise<Order[]> {
   const byRef = new Map<string, Order>();
   let next: { after: string; id: string } | null = null;
   // 200 orders a page. The limit only stops a website that never says it is done.
@@ -81,7 +77,7 @@ async function ordersSince(from: Date, site: { url: string; key: string }): Prom
 }
 
 /** Website orders of the last 90 days, each beside the bill it matches. */
-export async function loadView(site: { url: string; key: string }): Promise<View> {
+export async function loadView(site: Site): Promise<View> {
   const from = new Date(Date.now() - RECENT_DAYS * DAY_MS);
   const orders = await ordersSince(from, site);
   if (!orders.length) return { rows: [], products: new Map(), matches: new Map() };

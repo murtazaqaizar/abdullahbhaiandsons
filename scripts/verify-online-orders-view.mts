@@ -23,7 +23,7 @@ if (!["localhost", "127.0.0.1", "::1"].includes(new URL(url!).hostname)) {
 process.env.DATABASE_URL = url;
 
 const { prisma } = await import("../src/lib/prisma.js");
-const { loadView, readOnly, search, website, TABS } = await import("../src/lib/website/view.js");
+const { loadView, readOnly, search, websiteUrl, TABS } = await import("../src/lib/website/view.js");
 const { refsIn } = await import("../src/lib/website/tally.js");
 
 let failed = 0;
@@ -45,7 +45,7 @@ async function fingerprint(): Promise<string> {
 
 // --- The pretend website ---------------------------------------------------
 const tag = `OV${Date.now().toString(36).toUpperCase()}`;
-const KEY = "test-key-of-the-pretend-website";
+const PASS = "test-pass-of-the-pretend-website";
 const now = Date.now();
 const DAY = 86_400_000;
 const at = (daysAgo: number) => new Date(now - daysAgo * DAY);
@@ -74,7 +74,7 @@ let answer: "ok" | "broken" = "ok";
 const server = createServer((req, res) => {
   asked.push({ method: req.method, path: req.url });
   const send = (code: number, body: unknown) => void res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(body));
-  if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { error: "Wrong key." });
+  if (req.headers.authorization !== `Bearer ${PASS}`) return send(401, { error: "Refused." });
   if (answer === "broken") return send(200, { orders: [{ ref: 1 }] });
   // Two orders a page, so reading on is tested too.
   const q = new URL(req.url!, "http://x").searchParams;
@@ -83,7 +83,7 @@ const server = createServer((req, res) => {
   send(200, { orders: page, more: start + 2 < orders.length, next: page.length ? { after: at(0).toISOString(), id: String(start + 2) } : null });
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-const site = { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, key: KEY };
+const site = { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, pass: PASS };
 
 // --- The shop's side -------------------------------------------------------
 const ids = { products: [] as string[], bills: [] as string[], customer: "", brand: "" };
@@ -152,20 +152,19 @@ try {
   const code = dirs.flatMap((d) => readdirSync(new URL(d, import.meta.url)).filter((f) => /\.tsx?$/.test(f)).map((f) => ({ f, text: readFileSync(new URL(d + f, import.meta.url), "utf8") })));
   const saves = code.filter(({ text }) => /["']use (server|client)["']|<form|formAction|onClick|\.(create|update|delete|upsert)(Many)?\(|method:\s*["']|revalidate/.test(text)).map((x) => x.f);
   check("the page's code holds nothing that saves", code.length === 7 && !saves.length, { files: code.length, saves });
+  const away = code.flatMap(({ f, text }) => [...text.matchAll(/href=(\{?["'`][^"'`]*|\{[^}]*\})/g)].map((m) => `${f} ${m[1]}`)).filter((h) => !/online-orders|href\(t\.key\)/.test(h));
+  check("nothing on the page leads anywhere else", !away.length && !code.some(({ text }) => /<a\s/.test(text)), away);
   const direct = code.filter(({ f, text }) => (f === "view.ts" ? text.replace("return prisma.$transaction(", "") : text).match(/\bprisma\./)).map((x) => x.f);
   check("it reads the database only where changes are refused", !direct.length, direct);
 
   console.log("\nWhen the website can't be read");
   const says = async (s: typeof site) => loadView(s).then(() => "no message", (e: Error) => e.message);
-  check("a wrong key", /refused the key/.test(await says({ ...site, key: "wrong" })));
+  check("a pass it does not know", /did not recognise/.test(await says({ ...site, pass: "wrong" })));
   answer = "broken";
   check("an answer it doesn't understand", /doesn't understand/.test(await says(site)));
-  check("no website there", /Can't reach/.test(await says({ url: "http://127.0.0.1:9", key: KEY })));
-  delete process.env.WEBSITE_ORDERS_KEY;
-  check("no key set means not connected", website() === null);
-  process.env.WEBSITE_ORDERS_KEY = "k";
+  check("no website there", /Can't reach/.test(await says({ url: "http://127.0.0.1:9", pass: PASS })));
   process.env.WEBSITE_ORDERS_URL = "";
-  check("the address is the shop's website unless another is set", website()?.url === "https://abdullahsons.com", website()?.url);
+  check("the address is the shop's website with nothing set up", websiteUrl() === "https://abdullahsons.com", websiteUrl());
 } finally {
   await prisma.invoiceItem.deleteMany({ where: { invoiceId: { in: ids.bills } } });
   await prisma.invoice.deleteMany({ where: { id: { in: ids.bills } } });

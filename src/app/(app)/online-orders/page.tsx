@@ -9,7 +9,8 @@ import { FoundBadge, PAYMENT, WEB_STATUS, when } from "./parts";
 
 const PAGE_SIZE = 25;
 
-// Look only: no button or form on this page saves anything. The search is a plain link.
+// Show only, for everyone, the owner included: no button or form here saves anything, and
+// nothing leads to a page that does. The search is a plain link.
 export default async function OnlineOrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; page?: string }> }) {
   await requirePage("onlineOrders");
   const sp = await searchParams;

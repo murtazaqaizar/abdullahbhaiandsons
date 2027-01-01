@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/guards";
-import { can } from "@/lib/permissions";
 import { formatPKR } from "@/lib/money";
 import { MILLI, formatQty } from "@/lib/qty";
 import { Badge, Button, PageHeader, Panel, PanelHeader, rowClass, tableClass, tdClass, tdNumClass, thClass, thNumClass } from "@/components/ui";
@@ -10,9 +9,10 @@ import type { Bill } from "@/lib/website/view";
 import { load } from "../load";
 import { FoundBadge, PAYMENT, WEB_STATUS, when } from "../parts";
 
-// Look only, like the list: links, no forms.
+// Look only, like the list. The one link goes back to it: nobody, the owner included,
+// can act on an order, a bill or the website from here.
 export default async function OnlineOrderPage({ params }: { params: Promise<{ ref: string }> }) {
-  const user = await requirePage("onlineOrders");
+  await requirePage("onlineOrders");
   const ref = decodeURIComponent((await params).ref).toUpperCase();
   const data = await load();
   const back = (
@@ -37,14 +37,7 @@ export default async function OnlineOrderPage({ params }: { params: Promise<{ re
   const billLine = (b: Bill, note: string) => (
     <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0">
       <div>
-        {can(user.access, "billing") ? (
-          <Link href={`/billing/${b.id}/print`} className="font-mono font-medium text-accent underline">
-            #{b.number}
-          </Link>
-        ) : (
-          <span className="font-mono font-medium">#{b.number}</span>
-        )}{" "}
-        {b.customerName}
+        <span className="font-mono font-medium">#{b.number}</span> {b.customerName}
         <div className="text-[13px] text-ink-muted">
           {b.date.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" })}
           {b.status === "VOIDED" && " · Voided"}
@@ -60,14 +53,7 @@ export default async function OnlineOrderPage({ params }: { params: Promise<{ re
       <PageHeader
         title={o.ref}
         description={`Placed ${when(o.placedAt)}. For looking only.`}
-        action={
-          <div className="flex flex-wrap items-center gap-2.5">
-            <a href={`${data.url}/admin/orders/${encodeURIComponent(o.ref)}`} target="_blank" rel="noopener noreferrer">
-              <Button variant="secondary">Open on the website</Button>
-            </a>
-            {back}
-          </div>
-        }
+        action={back}
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">

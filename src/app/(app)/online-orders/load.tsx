@@ -1,24 +1,18 @@
+import { headers } from "next/headers";
 import { WebsiteError } from "@/lib/website/client";
-import { loadView, website, type View } from "@/lib/website/view";
+import { loadView, websiteUrl, type View } from "@/lib/website/view";
 import { Message } from "./parts";
 
-/** The orders, or the message to show instead of them. */
-export async function load(): Promise<{ view: View; url: string } | { message: React.ReactNode }> {
-  const site = website();
-  if (!site) {
-    return {
-      message: (
-        <Message title="The website is not connected yet">
-          <p className="text-ink-muted">
-            Make a key on the website under Settings, then add it to this software&apos;s settings in Vercel as{" "}
-            <span className="font-mono">WEBSITE_ORDERS_KEY</span> and redeploy.
-          </p>
-        </Message>
-      ),
-    };
-  }
+/**
+ * The orders, or the message to show instead of them. There is nothing to set up:
+ * Vercel hands the live software a short signed pass with every request, and the
+ * website answers only that pass (src/lib/software/caller.ts there).
+ */
+export async function load(): Promise<{ view: View } | { message: React.ReactNode }> {
+  const pass = (await headers()).get("x-vercel-oidc-token") ?? process.env.VERCEL_OIDC_TOKEN;
   try {
-    return { view: await loadView(site), url: site.url };
+    if (!pass) throw new WebsiteError("Only the live software can read them, and this is another copy.");
+    return { view: await loadView({ url: websiteUrl(), pass }) };
   } catch (e) {
     if (!(e instanceof WebsiteError)) throw e;
     return {
