@@ -3,6 +3,19 @@
 Changes to this installation, newest first. The previous instance's changelog was
 deliberately not carried over — it is a different shop's history.
 
+## Online Orders, for looking only (2027-01-01)
+
+- New **Online Orders** page under Sell. It shows the website's orders of the last 90 days and the
+  bill each one matches: **Billed**, **Probably billed**, **No bill found** or **Not needed**.
+- It points out differences in total, items, quantity, price and delivery, a cancelled order whose
+  bill still counts, and an order that needs more than is in stock.
+- **Nothing can be changed from this page.** It has no save buttons, it keeps nothing in the shop's
+  data, and the database refuses any change that comes from it.
+- A bill is certain to match when the website order number is written in an extra line on it, for
+  example "Delivery ABS-2026-1234". Otherwise the page compares items, total and date.
+- The owner sees it at once. Staff see it after the owner ticks **Online orders** on Users.
+- It needs the website's key in Vercel as `WEBSITE_ORDERS_KEY`. There is no database update.
+
 ## Cheques, returns and voids keep the money and stock right (2027-01-01)
 
 Nothing already saved was changed. These rules apply from now on.

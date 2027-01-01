@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   { key: "quotations", label: "Quotations", group: "Sell" },
   { key: "returns", label: "Returns", group: "Sell" },
   { key: "purchaseOrders", label: "Purchase Orders", group: "Sell" },
+  { key: "onlineOrders", label: "Online orders", group: "Sell", hint: "Look at website orders and the bills they match; nothing can be changed there" },
   { key: "products", label: "Products / Stock", group: "Stock", hint: "See the product list and stock levels" },
   { key: "productEdit", label: "Add and edit products", group: "Stock", hint: "New products, and changes to their details" },
   { key: "productStock", label: "Change stock", group: "Stock", hint: "Returns in, samples out, adjustments and opening stock" },

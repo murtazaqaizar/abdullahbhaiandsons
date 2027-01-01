@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/quotations", label: "Quotations", section: "Sell", access: "quotations" },
   { href: "/returns", label: "Returns", section: "Sell", access: "returns" },
   { href: "/purchase-orders", label: "Purchase Orders", section: "Sell", access: "purchaseOrders" },
+  { href: "/online-orders", label: "Online Orders", section: "Sell", access: "onlineOrders" },
   { href: "/products", label: "Products / Stock", section: "Stock", access: "products" },
   { href: "/stock-ledger", label: "Stock ledger", section: "Stock", access: "stockLedger" },
   { href: "/transfers", label: "Transfers", section: "Stock", access: "transfers" },

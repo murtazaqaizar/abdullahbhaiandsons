@@ -40,6 +40,7 @@
     "user:set": "tsx scripts/set-credentials.mts",
     "bench": "tsx scripts/bench-pages.mts",
     "verify:purchases": "tsx scripts/verify-purchase-edit.mts",
+    "verify:online-orders-view": "tsx scripts/verify-online-orders-view.mts",
     "verify:billing": "tsx scripts/verify-billing.mts",
     "verify:letterhead": "tsx scripts/verify-letterhead.mts",
     "letterhead:set": "tsx scripts/set-letterhead.mts",
